@@ -1,0 +1,50 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+    <application android:usesCleartextTraffic="false" android:label="ClashLite" android:icon="@drawable/cat"
+        android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <service android:name=".demo.UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true"/>
+        <provider android:name=".vpn.StartupProvider" android:authorities="${applicationId}.startup"
+            android:exported="false"/>
+        <service android:name=".vpn.TunnelService" android:exported="false" android:process=":vpn"
+            android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="systemExempted">
+            <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true"/>
+        </service>
+        <service android:name=".vpn.VpnTile" android:process=":vpn" android:exported="true"
+            android:label="ClashLite" android:icon="@drawable/ic_tile_cat"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+        </service>
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+                <data android:mimeType="text/yaml"/>
+                <data android:mimeType="text/x-yaml"/>
+                <data android:mimeType="application/yaml"/>
+                <data android:mimeType="application/x-yaml"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
+        <activity-alias android:name="app.clashlite.TileEntry" android:targetActivity=".MainActivity"
+            android:exported="false"/>
+    </application>
+</manifest>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="start_handoff">无法读取启动参数，请重新连接。</string>
+    <string name="start_engine">Concord 内核初始化失败。</string>
+    <string name="start_decrypt">无法解密本机保存的配置，请检查订阅是否能正常打开。</string>
+    <string name="start_config">无法生成内核配置，请检查所选节点和分流规则。</string>
+    <string name="start_lan">局域网代理设置失败，请检查网络和监听端口。</string>
+    <string name="start_apply">Concord 未能加载当前配置，请检查节点和规则。</string>
+    <string name="start_selection">无法应用所选节点或代理组，请重新选择。</string>
+    <string name="start_mode">无法读取内核路由模式。</string>
+    <string name="start_interface">Android 未能创建 VPN 接口，请检查其他 VPN 是否占用。</string>
+    <string name="start_tunnel">Concord 未能接管 VPN 隧道。</string>
+    <string name="start_monitor">流量统计初始化失败。</string>
+    <string name="start_run">Concord 未能启动代理服务。</string>
+    <string name="start_service">VPN 服务尚未就绪，请稍后重试。</string>
+    <string name="start_geo">内置 Geo 数据准备失败，请检查存储空间，再校验并重试。</string>
+    <string name="start_failed">VPN 启动失败</string>
+    <string name="start_retry">重新连接</string>
+</resources>

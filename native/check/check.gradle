@@ -1,0 +1,7 @@
+beforeProject { p ->
+    p.pluginManager.withPlugin('com.android.application') {
+        p.android.buildTypes.debug.applicationIdSuffix = '.devicecheck'
+        p.android.sourceSets.debug.java.srcDir(p.rootProject.file('native/check/src'))
+        p.android.sourceSets.debug.manifest.srcFile(p.rootProject.file('native/check/TunnelManifest.xml'))
+    }
+}

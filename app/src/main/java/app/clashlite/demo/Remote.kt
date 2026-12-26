@@ -1,0 +1,110 @@
+package app.clashlite.demo
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.net.URI
+import java.security.KeyStore
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+
+// 仅保存刷新所需的密文。网络异常包含 URL，不允许上抛至日志或界面。
+internal object LinkVault {
+    private const val alias = "ClashLite.subscription.v1"
+    @Synchronized private fun key(create: Boolean): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
+        require(create)
+        val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).build())
+        return generator.generateKey()
+    }
+
+    fun seal(url: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key(true))
+        require(cipher.iv.size == 12)
+        return Base64.getEncoder().encodeToString(cipher.iv + cipher.doFinal(url.toByteArray()))
+    }
+
+    fun open(value: String): String {
+        val bytes = Base64.getDecoder().decode(value)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes, 0, 12))
+        return cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString(throwOnInvalidSequence = true)
+    }
+}
+
+internal fun requestSubscription(url: String, keepNodes: Boolean = false, allowed: Set<String> = emptySet(), connect: (URI) -> HttpsURLConnection =
+    { it.toURL().openConnection() as HttpsURLConnection }): Inspection {
+    val uri = URI(url)
+    require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null &&
+        uri.port != 0 && uri.port <= 65535 && uri.rawFragment == null && '\\' !in url && url.length <= 8192)
+    val (body, usage) = fetchDocument(connect(uri), YAML_LIMIT)
+    val document = snapshot(body.decodeToString(throwOnInvalidSequence = true), uri, allowed,
+        binary = { child, limit -> fetchDocument(connect(child), limit).first }) { child, limit ->
+            fetchDocument(connect(child), limit).first.decodeToString(throwOnInvalidSequence = true)
+        }
+    return requireNotNull(parseDocument(document, requireEndpoint = keepNodes)).copy(remote = true, usage = usage,
+        grants = if (keepNodes && allowed.isNotEmpty()) LinkVault.seal(allowed.joinToString("\n")) else null,
+        sealedNodes = if (keepNodes) LinkVault.seal(document) else null)
+}
+
+internal fun fetchDocument(connection: HttpsURLConnection, limit: Int): Pair<ByteArray, Usage?> {
+    try {
+        connection.apply {
+            connectTimeout = 10000
+            readTimeout = 15000
+            useCaches = false
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "ClashLite/Android Clash")
+        }
+        require(connection.responseCode == 200 && connection.contentLengthLong <= limit)
+        val usage = parseUsage(connection.getHeaderField("subscription-userinfo"))
+        val body = connection.inputStream.use { it.bounded(limit) }
+        return body to usage
+    } finally {
+        connection.disconnect()
+    }
+}
+
+fun resolveImport(raw: String, source: Int, allowed: Set<String> = emptySet(),
+                  ask: (String) -> Unit = {}, providerError: () -> Unit = {}): Inspection? = try {
+    val text = raw.trim()
+    when {
+        source == 1 -> snapshot(text).let { document ->
+            inspectDocument(document, 1, requireEndpoint = true)?.takeIf { it.count > 0 }?.copy(sealedNodes = LinkVault.seal(document))
+        }
+        text.startsWith("https://", true) && (source == 0 ||
+            (text.none { it == '\n' || it == '\r' } && URI(text).userInfo == null)) -> requestSubscription(text, true, allowed).copy(encryptedLink = LinkVault.seal(text))
+        source == 0 -> null
+        else -> parseDocument(text, requireEndpoint = true)?.let { parsed ->
+            if (text.length <= 8192) LinkVault.seal(text).let { parsed.copy(encryptedLink = it, sealedNodes = it) } else null
+        }
+    }
+} catch (e: ProviderConsent) {
+    ask(e.site)
+    null
+} catch (_: InvalidProvider) {
+    providerError()
+    null
+} catch (_: Exception) { null }
+
+internal fun refreshSubscription(link: String, grants: String?, extra: Set<String>): Subscription? = try {
+    val url = LinkVault.open(link)
+    val allowed = grants?.let { LinkVault.open(it).lines().toSet() }.orEmpty() + extra
+    require(allowed.size <= 32)
+    val result = requestSubscription(url, true, allowed)
+    result.copy(encryptedLink = link).toSubscription()
+} catch (e: ProviderConsent) {
+    throw e
+} catch (_: Exception) { null }
+
+fun revealLink(ciphertext: String): String? = try {
+    LinkVault.open(ciphertext)
+} catch (_: Exception) { null }
