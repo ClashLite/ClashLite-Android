@@ -64,8 +64,8 @@ jobs:
         shell: pwsh
         run: |
           rustup toolchain install 1.100.1 --profile minimal
-          ./native/prepare.ps1
-          ./native/build.ps1
+          pwsh -File native/prepare.ps1
+          pwsh -File native/build.ps1
           if (!(Test-Path app/src/main/jniLibs/arm64-v8a/libconcord.so) -or !(Test-Path app/src/main/jniLibs/arm64-v8a/liblite.so)) {
             throw 'Native libraries were not produced'
           }

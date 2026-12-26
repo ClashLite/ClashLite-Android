@@ -43,8 +43,8 @@ jobs:
         shell: pwsh
         run: |
           rustup toolchain install 1.100.1 --profile minimal
-          ./native/prepare.ps1
-          ./native/build.ps1
+          pwsh -File native/prepare.ps1
+          pwsh -File native/build.ps1
       - name: Assemble the isolated check APK
         run: ./gradlew -I native/check/check.gradle :app:assembleDebug --stacktrace
       - name: Enable KVM

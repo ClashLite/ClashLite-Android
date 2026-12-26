@@ -42,7 +42,8 @@ set(ANDROID_PLATFORM "android-26")
 set(ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES ON)
 include("$ndk/build/cmake/android.toolchain.cmake")
 "@ | Set-Content -Encoding ascii "$work/ndk.cmake"
-Set-Location "$work/concord"
+Push-Location "$work/concord"
+try {
 if ((git rev-parse HEAD) -ne '62ba5f98e7de41dc517dc0166fa4b15f241a26c4') { throw 'Concord revision mismatch' }
 if ((Get-FileHash assets/ca-certificates.crt).Hash -ne 'a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505') { throw 'Run native/prepare.ps1 to provision the pinned CA bundle' }
 cargo build -j 5 --locked --release --target aarch64-linux-android -p concord-android
@@ -52,3 +53,6 @@ New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item "$work/concord/target/aarch64-linux-android/release/libconcord.so" $out
 & "$bin/clang$exe" --target=aarch64-linux-android26 -shared -fPIC -Os '-Wl,-z,max-page-size=16384' '-Wl,-z,defs' '-Wl,-soname,liblite.so' "$root/native/bridge.c" "-L$out" -lconcord -o "$out/liblite.so"
 if ($LASTEXITCODE) { throw 'JNI failed' }
+} finally {
+    Pop-Location
+}

@@ -1,8 +1,10 @@
 # Prerequisites: Rust 1.100.1, NDK 27.2.12479018, Android CMake 4.1.2, Git, Python and tar.
 $ErrorActionPreference = 'Stop'
-$work = "$PSScriptRoot/../work"
+$root = (Resolve-Path "$PSScriptRoot/..").Path
+$work = Join-Path $root 'work'
 New-Item -ItemType Directory -Force $work | Out-Null
-Set-Location $work
+Push-Location $work
+try {
 if (!(Test-Path concord)) {
     git clone --depth 1 --branch v0.1.0+3 https://github.com/concord-net/concord.git concord
 }
@@ -35,4 +37,7 @@ if (!$libclang) {
     $python = Get-Tool @('python', 'python3')
     & $python -m pip install --target ./libclang libclang==18.1.1 --disable-pip-version-check
     if ($LASTEXITCODE) { throw 'Cannot install libclang' }
+}
+} finally {
+    Pop-Location
 }
