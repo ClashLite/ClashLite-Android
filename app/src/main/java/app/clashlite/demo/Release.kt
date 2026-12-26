@@ -64,10 +64,32 @@ internal fun androidAsset(tag: String, preview: Boolean, beta: Boolean, url: Str
     return runCatching { release.downloadUrl("direct"); release }.getOrNull()
 }
 
-// 摘要直接取自 GitHub Releases，镜像只能用于传输 APK。
+// 摘要取自 GitHub Releases 或官网清单，镜像只能用于传输 APK。
 internal fun latestRelease(beta: Boolean): Release? {
-    val connection = URL("https://api.github.com/repos/ClashLite/ClashLite-Android/releases?per_page=30").openConnection() as HttpsURLConnection
-    val rows = try {
+    // 官网清单含桌面端完整日志，体积较大，仅在 GitHub 不可用或没有匹配项时读取。
+    val github = runCatching { githubRelease(beta) }
+    github.getOrNull()?.let { return it }
+    val rows = readReleases("https://clashlite.github.io/ClashLite-web/update.json")
+    val candidates = mutableListOf<Release>()
+    for (i in 0 until rows.length()) {
+        val item = rows.optJSONObject(i) ?: continue
+        if (item.optString("platform") != "android") continue
+        fun contains(key: String, value: String): Boolean {
+            val values = item.optJSONArray(key) ?: return false
+            return (0 until values.length()).any { values.optString(it) == value }
+        }
+        if (!contains("abis", "arm64-v8a") || !contains("version_channel", if (beta) "beta" else "stable")) continue
+        val version = item.optString("version")
+        androidAsset("v$version", '-' in version, beta, item.optString("url"),
+            "sha256:" + item.optString("sha256"), item.optLong("size", 0L))
+            ?.let { candidates.add(it.copy(notes = item.optString("notes").take(8192))) }
+    }
+    return candidates.maxWithOrNull { a, b -> compareVersions(a.version, b.version) } ?: github.getOrThrow()
+}
+
+private fun readReleases(url: String): JSONArray {
+    val connection = URL(url).openConnection() as HttpsURLConnection
+    return try {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 10000
         connection.readTimeout = 12000
@@ -77,6 +99,10 @@ internal fun latestRelease(beta: Boolean): Release? {
         require(connection.responseCode == 200)
         JSONArray(connection.inputStream.use { it.bounded(2 * 1024 * 1024) }.decodeToString(throwOnInvalidSequence = true))
     } finally { connection.disconnect() }
+}
+
+private fun githubRelease(beta: Boolean): Release? {
+    val rows = readReleases("https://api.github.com/repos/ClashLite/ClashLite-Android/releases?per_page=30")
     val candidates = mutableListOf<Release>()
     for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
