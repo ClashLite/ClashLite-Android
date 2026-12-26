@@ -1,0 +1,69 @@
+name: Android emulator check
+on:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  emulator:
+    name: API 35 Google x86_64 synthetic tunnel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned NDK and CMake
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$MANAGER" --licenses >/dev/null || true
+          "$MANAGER" "ndk;27.2.12479018" "cmake;4.1.2"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/concord
+            work/cargo
+            work/libclang
+            work/rust-std-1.100.1-aarch64-linux-android
+            work/concord/target
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-native-${{ runner.os }}-${{ hashFiles('native/prepare.ps1', 'native/build.ps1', 'native/bridge.c') }}
+      - name: Prepare and build ARM64 Concord
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          ./native/prepare.ps1
+          ./native/build.ps1
+      - name: Assemble the isolated check APK
+        run: ./gradlew -I native/check/check.gradle :app:assembleDebug --stacktrace
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Run synthetic tunnel check on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: pwsh -File native/check/ci-emulator.ps1
+      - name: Rebuild the ordinary Debug APK
+        if: always()
+        run: ./gradlew :app:assembleDebug --stacktrace

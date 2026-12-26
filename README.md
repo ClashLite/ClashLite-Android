@@ -1,92 +1,87 @@
-# ClashLite Android
+<p align="center"><img src="app/src/main/res/drawable/cat.png" width="84" height="84" alt=""></p>
 
-[官网](https://clashlite.github.io/ClashLite-web/) · [发布记录](https://github.com/ClashLite/ClashLite-Android/releases) · [GPL-3.0-or-later](LICENSE)
+<h1 align="center">Clash Lite</h1>
 
-[下载 Android 0.1.1 正式版](https://github.com/ClashLite/ClashLite-Android/releases/tag/v0.1.1) · Android 8.0+ · ARM64。请勿使用调试签名分发。
+<p align="center">适用于 Android 的轻量代理客户端</p>
 
-Android 8.0+，当前 APK 仅含 arm64-v8a。应用使用 Kotlin、Compose 和 Material 3。Rust Concord 与系统 TUN 只在独立的 :vpn 前台服务进程运行。
+<p align="center">
+  <a href="https://github.com/ClashLite/ClashLite-Android/releases/latest"><img src="https://img.shields.io/github/v/release/ClashLite/ClashLite-Android?logo=github&amp;color=0969da" alt="最新稳定版"></a>
+  <a href="https://github.com/ClashLite/ClashLite-Android/releases"><img src="https://img.shields.io/github/downloads/ClashLite/ClashLite-Android/total?color=16875d" alt="总下载量"></a>
+  <a href="https://t.me/+aDylVteIMMJhZGU1"><img src="https://img.shields.io/badge/Telegram-Join-26A5E4?logo=telegram&amp;logoColor=white" alt="Telegram"></a>
+</p>
 
-## 使用
+<p align="center">
+  <a href="https://github.com/ClashLite/ClashLite-Android/releases/latest">下载稳定版</a> ·
+  <a href="https://github.com/ClashLite/ClashLite-Android/releases">预览版</a> ·
+  <a href="docs/GUIDE.md">手册</a> ·
+  <a href="https://clashlite.github.io/ClashLite-web/">官网</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-1. 导入 HTTPS 订阅、本地 Clash YAML、二维码或分享链接，检查后确认。首次导入自动启用。订阅页的分享二维码使用当前订阅保存的链接，点击显示后仅在本机生成。失焦时隐藏，纯本地文件无分享链接。旧版只存展示字段的 HTTPS 订阅需先刷新，本地文件需要重新导入。
-2. 进入节点页点测速。Concord 会通过组内各节点访问 https://www.gstatic.com/generate_204，每次最多并发六个，单节点默认超时 3.5 秒。高级设置可选 Google、Cloudflare、Apple 或 Microsoft，以及 2、3.5、5、8 秒超时。未测显示短横线。若目标站点不可达，该结果不能证明节点本身故障。手动测速后自动组选择最快可用节点，故障转移取首个可用成员，轮换策略取下一个可用成员。全失败保留当前选择。自定义策略组的定时测速默认关闭。内置「自动选择」连接后先测速，此后每 300 秒复测。PROXY 保留手动选择。切组前请先断开。连接期间每轮完成后按设置的间隔等待，「测速后轮换」沿用原策略。另可选择「负载均衡」，由 Concord 按新连接轮询，通知不再提供单节点切换。
-3. 选中单个节点后点首页电源，确认 Android VPN 请求。连接中点其他节点，等待内核确认。新连接使用新节点，已有连接不保证迁移。首页或前台通知可断开。更换订阅或更新当前配置前先断开。首页和规则页可在连接中切换路由模式，内核确认后保存，新连接采用新模式，已有连接不保证迁移。Android 13 起首次连接会请求通知权限，拒绝后仍可在应用内连接。可在设置页打开系统通知设置。通知显示上传与下载速率，亮屏约每秒采样，熄屏降至约每 10 秒，速率变化时刷新，非直连且有多个成员时可循环切换，回到应用后同步当前会话的选择。
-4. 规则模式先匹配自定义应用、网站规则，再执行原订阅静态规则或所选内置表。更改后需重连。全局模式全部走选定节点，直连模式使用 DIRECT。VPN 不包含 ClashLite 自身。IPv6 默认关闭，可在网络设置中启用双栈 TUN。DNS 采用用户设置，留空时使用 1.1.1.1 和 8.8.8.8，经 TUN 劫持虚拟 DNS。切换 DNS 后重新连接生效。
+Clash Lite 通过系统 VPN 接管设备流量，由随包提供的 [Concord](https://github.com/concord-net/concord) 转发。请自备订阅链接或本地配置，本应用不提供节点。
 
-5. 首页按 Concord 的累计字节统计本机今日、本月与近七日用量，从本版启用后开始记录。流量曲线仅显示前台采样。后台约每 30 秒记录一次，正常断开时保存，异常退出可能丢失最后一段。实时速率不代表峰值带宽。
-6. VPN 连接后或切换出口后，首页在前台时会自动通过选定出口请求 api.ipquery.io，也可手动刷新。未连接时，只有点击「查询 IP」才会通过系统默认网络向同一服务查询当前公网 IP。该服务可见出口地址，星号仅隐藏界面显示。地图显示国家或地区的代表坐标。站点测试按需访问 GitHub、YouTube 和哔哩哔哩。连接页按消息大小限制展示最多 512 条活动连接，搜索和排序针对显示的样本，关闭全部会影响所有活动连接。速率需两个有效快照。历史验证记录不覆盖新版。
+## 快速上手
 
-7. 在系统快捷设置编辑页添加 ClashLite 磁贴。断开时点击会打开应用并走正常授权流程，无订阅时进入订阅页。连接中点击可断开。锁屏状态下需先解锁。系统磁贴不采样流量。
+1. **安装客户端**　从[稳定版发布页](https://github.com/ClashLite/ClashLite-Android/releases/latest)下载 `ClashLite-*-android-arm64-v8a.apk`。需要 Android 8.0 及以上的 ARM64 设备。安装前可用发布页的校验信息核对文件。
+2. **导入订阅**　在「订阅」粘贴 HTTPS 订阅地址或节点分享链接，也可以导入本地 Clash YAML、二维码，或从系统分享接收。检查通过后再确认。首次导入会自动启用。
+3. **选择节点并连接**　在「节点」测速并选择线路，回到「首页」点电源，确认 Android 的 VPN 请求。连接后可用首页或前台通知断开。
 
-## 合并、链路与更新
+关掉应用界面后，VPN 前台服务会继续运行。更换当前订阅或更新正在使用的配置前，请先断开。
 
-- 合并订阅会生成独立的加密节点快照。合并项最多 4096 个节点，密文封装最多 720 KiB。源订阅更新后需重新合并。合并不继承源链接和原订阅规则。
-- 链式组按成员顺序从入口连接到出口，至少两个不同节点。也可在规则中指定链式组。使用链路时通知不提供单跳切换。多跳转发仍待真机验证。
-- 开启远程订阅更新后，应用在前台每分钟检查到期项。后台由系统在联网时调度，最短周期 15 分钟，省电策略可能推迟执行。VPN 正在使用时推迟订阅刷新。
-- 规则页可手动更新两套预设。开启自动更新后后台按日检查 ClashLite-Rules。下载文件通过清单 SHA-256、条数及格式检查后才替换缓存。更新失败保留旧表，缓存损坏回退内置表。重连后使用更新的规则。
-- 高级设置中的应用和内核日志各在内存保留最多 500 条，可筛选、暂停、折叠、复制、清空或通过系统文件选择器导出筛选结果。内核日志在前台查看期间订阅 Concord log.watch，单批最多取 128 条，暂停、离页和后台时停止。仅保存时间、分类及级别，不转发日志原文。
+<details open>
+<summary><strong>安装包与系统要求</strong></summary>
+<br>
 
-## 系统 VPN 与断网保护
+- **系统**　Android 8.0（API 26）及以上。
+- **架构**　当前仅提供 `arm64-v8a`。
+- **安装**　首次从浏览器或文件管理器安装时，系统可能要求允许该来源安装应用。请使用官方发布页的签名包，不要分发调试签名。
+- **升级**　覆盖安装须保持签名一致，并使用更高的 `versionCode`。已安装同签名旧版时，也可在「设置 → 关于 → 检查更新」中升级。
 
-先完成订阅导入和手动连接验证。设置页的「系统 VPN 设置」可打开 Android VPN 管理页。用户可自行选择 ClashLite 并启用「始终开启 VPN」。系统拉起服务时，应用通过私有 Provider 读取当前订阅、节点、模式、规则和 DNS。未解锁、授权失效、当前配置缺失或不支持时终止启动。开机权限用于恢复系统调度任务，应用不会主动修改系统 VPN 选项。
+安装包内含 Concord 和地理规则数据。
 
-启用「阻止未使用 VPN 的连接」可能在隧道不可用时切断应用网络。它不会更改 Concord 的直连规则。系统管理期间从系统设置停用。Android 10 及以上读取 [VpnService 状态](https://developer.android.com/reference/android/net/VpnService#isLockdownEnabled())，无法确定时显示「请查看系统」。详见 [Android 始终开启 VPN 指南](https://developer.android.com/develop/connectivity/vpn#always-on)。
+</details>
 
-已在独立真机测试包用 restoreTest=true 模拟无 UI 绑定启动，验证通过后停止。真实重启、系统阻断与厂商后台限制尚未验证。
+<details>
+<summary><strong>升级与预览版</strong></summary>
 
-## 分享和更换订阅
+订阅、规则和设置保存在应用私有目录。覆盖升级会保留这些数据；卸载或清除应用数据后无法从本机恢复。
 
-- Android 系统分享可接收纯文本、单个 YAML 附件或二维码图片。附件只在点击读取后打开。分析链接时显示原文，保存后默认隐藏。WireGuard 请使用 YAML，当前内核不解析其分享链接。
-- 更换远程链接时先检查节点和收藏差异，再确认保存。原链接的站点授权不会转移，自动刷新间隔、收藏及分组根据原配置迁移。节点名称缺失会移除对应收藏。无法保留链路或分组时不覆盖旧订阅。
-- 导入与刷新 YAML 时检查节点类型、服务地址和端口。结构检查不等于实际连通。支持通过 << 合并映射模板，显式字段优先。其他位置的别名、循环引用、过大展开和多文档输入会被拒绝。
+[预览版](https://github.com/ClashLite/ClashLite-Android/releases)带有 `-alpha`、`-beta` 或 `-rc` 标记，可能不稳定。要在应用内接收预览版，请将更新通道切换为「预览版」。
 
-## 编辑本地配置
+</details>
 
-在订阅管理中打开本地 YAML，点击查看原文后才能编辑。原文可能包含密码，编辑窗口禁止截屏，切至后台会丢弃草稿。保存前检查节点变化和失效收藏，不能保留现有分组或链路时拒绝覆盖。远程订阅可先另存为本地副本，编辑的是已整理的节点和规则快照。合并配置和纯分享链接不提供 YAML 原文。历史版本对比仅展示结构差异，不比较密码内容。
+## 节点与分流
 
-## 订阅附属文件
+在「节点」展开代理组，按地区筛选，测速后按延迟排序或隐藏超时节点。内置「自动选择」「负载均衡」和手动选择的 PROXY。自定义分组和链式代理不会改写原订阅。
 
-- 已保存的远程订阅需刷新一次，本地 YAML 需重新导入。导入分析和刷新会加载代理列表及规则集，校验后随订阅加密保存。连接、测速和系统恢复均使用快照。附属文件跟随主订阅刷新，不单独按 interval 轮询。
-- 本地 YAML 支持 type 为 inline 的内嵌列表。HTTPS 订阅还支持 type 为 http 的HTTPS 文件。同源可直接加载，跨站需按主机和端口授权，随订阅加密保存。后台刷新遇到未授权站点时保留旧订阅。手动刷新可追加授权，订阅管理中可清除授权。禁止重定向、文件路径读取和嵌套外部引用。每次最多请求 8 个附属文件，响应总计和整理后的配置各限 512 KiB。
-- proxy-providers 支持内嵌 payload 和含 proxies 的 YAML。静态节点排在前面，各列表按声明顺序追加。支持按名称包含、排除和协议过滤，支持名称前后缀、字面量改名及首尾锚定替换，支持 UDP、UDP over TCP、TFO、MPTCP 与上下行速率覆写。禁止通过覆写关闭证书校验。名称表达式仅支持字面量、竖线分隔、首尾锚点、.* 和前置 (?i)。重复名称、其他表达式或覆写类型会导致导入或连接失败。
-- rule-providers 支持内嵌 payload、YAML 及按行文本。RULE-SET 按原位置展开为静态规则，最多 8192 条。domain 支持精确域名、通配符与 +. 后缀，ipcidr 支持网段，classical 支持下列可校验的条件及受限逻辑组合。支持远程 domain、ipcidr 的 MRS 文件。加密快照中以 Base64 存储，计入 512 KiB 上限。连接时短暂写入内核私有目录，交给 Concord 解析，配置完成或下次初始化时清理。暂不支持其他通配符和嵌套规则集。
+- **按应用和网站分流**　在「规则」里指定直连、节点或代理组。可使用原订阅规则，或国内 / 回国预设。更改规则后需重新连接。
+- **自动更新订阅**　每份远程订阅可单独设置更新周期。新配置通过校验后才会替换旧配置。VPN 正在使用时会推迟刷新。
+- **查看流量和出口**　首页显示实时速率，以及今日、本月和近七日用量。连接后可通过 IPQuery 查询出口；未连接时需手动查询当前网络公网 IP。
+- **通知与磁贴**　前台通知显示上传和下载速率，并可切换节点或断开。可在系统快捷设置中添加 ClashLite 磁贴。
 
-## 规则范围
+更完整的导入范围、规则语法、系统 VPN 和数据保存方式见[使用手册](docs/GUIDE.md)。
 
-- 在规则页添加应用，按名称或包名搜索系统可见的启动器应用，也可手填包名。自定义应用规则优先于自定义网站规则。Android 10 起由活动 VPN 使用系统连接归属 API 查询 UID，旧版由 Concord 查询。包名不可见、查询失败或同一 UID 对应多个可见包时继续匹配后续规则。应用列表不会写入磁盘，只有已配置的匹配包名传给内核。
-- 自定义条件依次为应用包名、精确域名、最长域名后缀、关键词、通配符、IPv4 和 IPv6 网段、目标端口、TCP 或 UDP。网段条件使用 no-resolve。端口支持 80/443/8000-8100 形式。连接详情可以按域名、可识别的应用或端口创建规则，保存后重连生效。支持直连、拒绝、当前选择器和指定组。其他组采用启动时的选中节点。
-- 原订阅支持 PROCESS-NAME（Android 包名）、DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、域名通配符、源网段、IP 后缀、源与目标端口、入站端口、网络协议、DSCP、UID、MATCH、FINAL。支持 AND、OR、NOT 嵌套组合，每条逻辑规则限制 8192 字符、10 层、128 个条件。逻辑规则内不允许嵌套规则集、脚本或独立路由目标。保留私网 IPv4 直连前置规则。订阅中的节点名映射到对应节点，声明的 select、url-test、fallback 和 load-balance 按成员关系重建，引用深度和成员总数受限。空的手选组或包含全部节点的手选组使用应用当前选择器，其他手选组默认使用第一个成员。进入规则页选择原订阅规则后可为各手选组单独指定成员。已连接时由内核确认后保存，刷新时按组名和成员名恢复，缺失的成员回退默认策略。超过 32 个选项的列表支持搜索。健康检查使用应用固定网址。遇到不能安全转换的规则或未知目标会拒绝连接，可改选内置预设。无兜底时使用当前选择器。
-- 国内和回国预设使用缓存或内置的 ClashLite-Rules 静态域名与网段。APK 内置 MetaCubeX/meta-rules-dat ad186cc 的 GeoSite.dat 和 Country.mmdb，首次需要时离线解包，规则页可手动修复，SHA-256 验证通过后才启用 GEOSITE、GEOIP。原规则要求 Geo 而数据库未就绪时拒绝连接。预设未匹配的流量在国内模式走代理，回国模式直连。规则页支持单独添加域名后缀、精确域名和关键词。离线检测分为域名、包名和 IP 与端口三种输入。按编译顺序匹配可判定的静态条件，跳过缺少输入、Geo 和二进制规则集等无法静态判断的条件。网络诊断页可通过 Concord 查询 A、AAAA 记录及清除 DNS 缓存。
+## 开发与贡献
 
-## 局域网及版本
+[使用手册](docs/GUIDE.md) · [架构说明](docs/ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md) · [界面设计](design.md) · [开发清单](PLAN.md) · [安全漏洞报告](SECURITY.md) · [GitHub 检查](.github/workflows/android.yml) · [模拟器检查](.github/workflows/emulator.yml)
 
-- 设置不再提供局域网共享入口。网络页保留端口偏好（默认 7890，范围 1024–65535），仅允许在服务停止后修改。保存端口不会启用监听，也不会改变系统 VPN 隧道。
-- 设置 → 关于支持手动或前台自动检查更新、稳定版与预览版、下载加速与 GitHub 直连。启用自动检查后每次冷启动进入前台立即检查，成功后间隔 3 小时，出错后 10 分钟重试。应用从 GitHub Releases 读取元数据，不可用或没有匹配项时回退到官网 update.json。下载后核对文件大小和 SHA-256，由用户点击安装并在 Android 系统确认。首次可能需要允许 ClashLite 安装应用。预览包默认订阅预览通道。
-- 发布约定见[官网说明](https://github.com/ClashLite/ClashLite-web#android-下载)。标签示例 v0.1.0-beta.1，预览版勾选 Pre-release，文件名 ClashLite-0.1.0-beta.1-android-arm64-v8a.apk。升级必须保持签名一致、递增 versionCode 和版本号。
+<details>
+<summary>从源码构建</summary>
 
-## 范围与数据
+需要 JDK 21 和 Android SDK 36。仓库不含编译好的 `.so`，先准备内核。重新构建原生库还需要 Rust 1.100.1、NDK 27.2.12479018、CMake 4.1.2、Git 和 Python。Windows 与 Linux 都使用下面的 PowerShell 脚本。
 
-- 下载仅支持 HTTPS，拒绝重定向。支持静态 proxies、受限的 Provider、纯文本节点链接和 Base64 列表。文件和响应上限 512 KiB，图片 8 MiB，分享输入 8192 字符，至多 4096 个节点。含不支持的协议或缺失连接字段时，运行配置可能整体拒绝。
-- 订阅名称、节点名和协议作为展示信息保存在私有目录。链接、原始节点配置通过 Keystore 加密保存。管理页默认遮挡链接，点眼睛显示。Binder 仅传递操作和文件标识等控制信息，服务从私有缓存取走密文。Concord 应用配置时短暂在 noBackupFilesDir/engine/config.yaml 写入明文，正常路径在 finally 删除，进程异常退出的残留在下次初始化时清理。
-- 尚未支持全部 Clash YAML 语法。合并订阅的实际连接、后台调度与公网更新待真机验证。诊断页只检查本机 VPN DNS 和 IPv6 路由，不能证明公网无泄漏。WebRTC 尚未检测。尚未接入 Tailscale。
-- 此为本地开发版本。未进行公网私人订阅测试或成品性能验收。
+```powershell
+pwsh -File native/prepare.ps1
+pwsh -File native/build.ps1
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
 
-## 本地调试预览
+首次准备会下载固定版本的 Concord 源码、Android 目标标准库、CA 数据和构建工具。编译依赖按锁文件固定。更完整的步骤、独立测试包和发布约定见[使用手册](docs/GUIDE.md#构建与复测)。
 
-关于页连点五次 Clash Lite 名称或猫图标后输入调试密码。面板仅预览界面，不授予系统调试权限。退出或切至后台会锁定。此入口只能限制误入，不应用于保护敏感数据或特权功能。
+</details>
 
-构建时可用 Gradle 属性 `clashLiteDebugAccessFile` 指定仓库外的校验文件。Windows 默认从 `%LOCALAPPDATA%/ClashLite-Signing/debug-access.txt` 读取。未配置时入口关闭。文件格式为 Base64 编码的 16 字节随机盐和 32 字节 PBKDF2-HMAC-SHA256 派生值，以点分隔，迭代 600000 次。不要将密码或校验文件提交到仓库。
+## 许可
 
-## 构建与复测
+Android 原创代码以 [GPL-3.0-or-later](LICENSE) 发布。Concord 是随包分发的独立程序，许可见 [native/Concord-LICENSE](native/Concord-LICENSE)。第三方图标、规则数据和依赖见 [NOTICE.md](NOTICE.md)。再分发请保留许可和第三方声明。
 
-使用 JDK 21、Android SDK 36。仓库不含编译的 .so，先准备内核。重新构建原生库需要 Rust 1.100.1、NDK 27.2.12479018、CMake 4.1.2、Git for Windows 和 Python。依次执行 `pwsh -File native/prepare.ps1` 和 `pwsh -File native/build.ps1`。首次准备会下载固定版本源码、目标标准库、CA 数据和构建工具。编译依赖按 Cargo.lock 锁定。然后运行 `gradlew.bat :app:testDebugUnitTest :app:assembleDebug`。
-
-独立测试包使用 `gradlew.bat -I native/check/check.gradle :app:assembleDebug`，构建后请重新构建普通 APK，避免混用。测试入口 app.clashlite.devicecheck/app.clashlite.vpn.TestHost。只使用合成 HTTP 端点，默认只测回环代理。专用 API 35 Google x86_64 模拟器使用 tunnel=true。真机仅在用户明确同意且没有活动 VPN 时使用 approvedDeviceTunnel=true。两种模式均只路由测试包。测试入口需要 DUMP 权限。通知联测另传 notificationTest=true 并允许通知。默认使用授权真机，不自动启动模拟器。手机安装与启用 VPN 分别征得用户同意。测试代码不进入常规 APK。
-
-[计划](PLAN.md) · [设计](design.md) · [第三方声明](NOTICE.md)
-
-## 设置与诊断
-
-- 数据页可将订阅、节点和规则导出为本次安装专用的加密归档（最多 8 MiB）。默认去掉订阅链接，规则集来源仍在密文内。导入会追加副本并清除原站点授权。卸载、清除应用数据或换机后不可恢复。
-- 运行中切换模式只调整现有内核的路由模式。所有在线模式启动时均准备规则、策略组及 DNS，若原订阅规则无法编译，也可能影响全局或直连启动。修改规则和 DNS 后仍需重连。切换失败尝试回滚，若无法确认原模式则停止会话。
-- 安卓端使用系统管理始终开启 VPN、阻止未使用 VPN 的连接和通知。快捷设置磁贴由用户添加。高级设置显示当前配置摘要，不导出含凭据的运行配置。
+桌面版 [Clash Lite](https://github.com/ClashLite/Clash-Lite) 使用另一套许可，请勿混用。

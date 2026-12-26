@@ -1,5 +1,7 @@
 # 开发清单
 
+本文件记录实现进度、验证命令和未测项。用户可见说明以 [README.md](README.md) 和 [docs/GUIDE.md](docs/GUIDE.md) 为准。已发布版本的功能以 [ChangeLog.md](ChangeLog.md) 为准。本地构建日志、截图和设备记录留在被忽略的 `work/`、`preview/` 与 `native/check/*.log`。
+
 ## 1 · 离线原型
 - [x] 阅读 MatTrace 约定、设计、Activity、Theme、Frost、Liquid、Modal 和桌面首页、仪表板、流量、内核配置与规则说明。
 - [x] 单 Activity、API 26、Compose M3、中英与主题、通用浮层。
@@ -283,3 +285,10 @@
 ## 0.1.1 发布
 - [x] 递增到 versionCode 4，保留手机上的 0.1.0 作为升级基线。
 - [ ] 真机从 0.1.0 应用内下载并完成覆盖升级。
+
+## GitHub 检查
+- [x] 增加 Issue / PR 模板，以及 Ubuntu 上的 JVM 单测工作流。
+- [x] 原生库准备和编译脚本改为 Windows 与 Linux 通用，主检查工作流在 Ubuntu 上编译 ARM64 Concord 后再组装 Debug APK。
+- [x] 增加仅手动触发的模拟器工作流，使用 API 35 Google x86_64 镜像和合成回环节点。
+- [ ] 在 GitHub 上实际跑通 Linux 原生库构建。
+- [ ] 手动触发模拟器任务，确认 ARM 转译能加载 arm64 库并完成合成隧道检查。

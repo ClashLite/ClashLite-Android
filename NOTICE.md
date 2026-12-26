@@ -1,8 +1,10 @@
-# 图形资源
+# 第三方声明
 
-品牌猫来自只读 ClashLite/icons/icon-512.png，保留原项目权利声明。品牌标识权利归原权利人。
+品牌猫来自 Clash Lite 桌面项目的应用图标，保留原项目权利声明。品牌标识权利归原权利人。
 
 通用图标取自 Rain UI 的 icons/hugeicons.json（Hugeicons 4.4），已按 24 dp 网格转换为 Android VectorDrawable，描边统一为 1.75。使用 home-01、globe-02、rss、filter、settings-02、sliders-horizontal、server-stack-01、arrow-right-01、search-01、cancel-01、tick-02、arrow-down-01、arrow-up-01、sorting-05、flash、plus-sign、star、link-01、code、qr-code、refresh、eye、eye-off、delete-02。star 另有填充版本。许可依据为 Rain UI 的 icons/README.md 和 [Iconify 图标集元数据](https://github.com/iconify/icon-sets/blob/master/collections.json) 的 hugeicons 条目。
+
+GitHub 标记来自桌面 `assets/marks`（Simple Icons，CC0）。Telegram 标记复用官网 `assets/marks`。测速目标使用的 Google、Cloudflare、Apple、Microsoft 标识仅用于固定测试入口，商标归各自所有者。
 
 ## MIT License
 
@@ -28,21 +30,22 @@ SOFTWARE.
 
 ## 规则样本
 
-app/src/main/res/raw 中的 mainland.yaml 与 overseas.yaml 取自 ClashLite-Rules 本地版本 2d512a6，复制前核对 manifest.json 中两份 SHA-256。仅用于本地离线预览。分发前需核对数据许可与来源。
+`app/src/main/res/raw` 中的 `mainland.yaml` 与 `overseas.yaml` 取自 ClashLite-Rules 本地版本 `2d512a6`，复制前核对 `manifest.json` 中两份 SHA-256。内置预设来自 [ClashLite-Rules](https://github.com/ClashLite/ClashLite-Rules)。分发时保留数据来源与许可说明。
 
-## 离线导入组件
+## 导入组件
 
-- com.google.zxing:core:3.5.3，Apache License 2.0。纯 Java QR 读写，通过系统选择图片或拍照返回缩略图，不附带相机界面或后台服务。
-- org.snakeyaml:snakeyaml-engine:2.9，Apache License 2.0。用于检查 YAML 语法、重复键和配置结构，避免自行拼写 YAML 解析器。应用先限制文件大小、嵌套和别名。
-- 两项均固定版本，许可依据为 Maven 对应 POM。加上本轮功能后，未签名 Release 从上轮 1,356,827 字节变为 1,520,575 字节，包含代码和资源变化，未单独归因于库。未含 Concord，不能用于 ARM64 成品验收。
+- `com.google.zxing:core:3.5.3`，Apache License 2.0。纯 Java QR 读写，通过系统选择图片或拍照返回缩略图，不附带相机界面或后台服务。
+- `org.snakeyaml:snakeyaml-engine:2.9`，Apache License 2.0。用于检查 YAML 语法、重复键和配置结构。应用先限制文件大小、嵌套和别名。
+- 两项均固定版本，许可依据为 Maven 对应 POM。
+
+界面还使用 AndroidX Compose 与 Material 3，许可随各依赖发布。
 
 ## Rust Concord 与 JNI
 
-- [Concord Android 源码](https://github.com/concord-net/concord/tree/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android)，v0.1.0+3，GPL-3.0-or-later。[许可证](native/Concord-LICENSE) 与 [上游第三方声明](native/Concord-THIRD_PARTY_NOTICES.md) 随项目保留。CA 使用上游 CI 指定的 Mozilla 证书包 cacert-2026-09-25.pem，MPL-2.0，SHA-256 a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505。
-- ARM64 版本按锁文件编译，关闭 LTO，codegen-units 为 8，未构建可选的 Go tsnet。JNI 由 native/bridge.c 生成，均使用 16 KiB ELF 段对齐。编译工具 libclang 18.1.1 只用于 bindgen。仓库不包含编译的内核。发布前复核完整许可证、对应源码和可重建资料。
-- libconcord.so SHA-256 c9e6c253e0033149445a0de7c0fa98df90edf01a33d6801afc6d01c70c07ddfb
-- liblite.so SHA-256 bb6be2ff10f0a075986302e73bd4f599704b017121256ee1fcbce864458ce592
+- [Concord Android 源码](https://github.com/concord-net/concord/tree/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android)，v0.1.0+3，GPL-3.0-or-later。[许可证](native/Concord-LICENSE) 与 [上游第三方声明](native/Concord-THIRD_PARTY_NOTICES.md) 随项目保留。CA 使用上游 CI 指定的 Mozilla 证书包 `cacert-2026-09-25.pem`，MPL-2.0，SHA-256 `a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505`。
+- ARM64 版本按锁文件编译，关闭 LTO，`codegen-units` 为 8，未构建可选的 Go tsnet。JNI 由 `native/bridge.c` 生成，均使用 16 KiB ELF 段对齐。编译工具 libclang 18.1.1 只用于 bindgen。仓库不包含编译的内核。发布前复核完整许可证、对应源码和可重建资料。
+- 本地构建记录过的库摘要会随重新编译变化，发布时以当次产物和发布页校验值为准。
 
 ## 规则与地理数据
 
-内置预设来自 [ClashLite-Rules](https://github.com/ClashLite/ClashLite-Rules)。GeoSite.dat 与 Country.mmdb 来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/ad186cc)，适用各自上游许可。Android 原创代码按 GPL-3.0-or-later 提供。
+`GeoSite.dat` 与 `Country.mmdb` 来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/ad186cc)，适用各自上游许可。Android 原创代码按 [GPL-3.0-or-later](LICENSE) 提供。
