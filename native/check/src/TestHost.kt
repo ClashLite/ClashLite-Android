@@ -110,7 +110,11 @@ class TestHost : Activity(), ServiceConnection {
     private var lastRows = "[]"
     suspend fun rpc(action:Int,index:Int=0,dropId:Long=-1):Bundle {
         val data=Bundle().apply {
-            if(action==DROP) putLong("id",dropId)
+            if(action==DROP) {
+                putLong("id",dropId)
+                // 与正式客户端一致：关闭连接必须带上当前会话 since，否则服务会拒绝。
+                putLong("since",sessionSince)
+            }
             if(action==SELECT_SOURCE) {
                 putLong("since",dropId)
                 putString("config",profile.runtimeId())
@@ -134,6 +138,8 @@ class TestHost : Activity(), ServiceConnection {
         val r=msg.data
         log("action="+msg.what+" ok="+r.getBoolean("ok")+" node="+r.getInt("selected")+" delays="+r.getIntArray("values")?.joinToString())
         check(msg.what==action && r.getBoolean("ok"))
+        if (action == CONNECT) sessionSince = r.getLong("since")
+        if (action == STOP) sessionSince = Long.MIN_VALUE
         if (action == CONNECTIONS) lastRows = (msg.obj as android.content.ContentValues).getAsString("rows")
         return r
     }
@@ -153,6 +159,7 @@ class TestHost : Activity(), ServiceConnection {
         check(hits[i].get()>before)
     }
     var resuming = false
+    var sessionSince = Long.MIN_VALUE
     val rebound = CompletableDeferred<Unit>()
     override fun onServiceConnected(n:ComponentName,b:IBinder) {
         service=Messenger(b)
