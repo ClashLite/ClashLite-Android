@@ -23,8 +23,11 @@ import app.clashlite.ui.*
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Nodes(state: DemoState, bottom: Dp, say: (String) -> Unit, profiles: () -> Unit) {
-    val p = state.profile ?: return NodeScene(state, bottom, profiles)
-    if (state.mode == 2) return NodeScene(state, bottom, profiles)
+    val p = state.profile
+    if (p == null || state.mode == 2) {
+        PageHeader(Page.Nodes)
+        return NodeScene(state, bottom, profiles)
+    }
     key(p.id) {
         var query by remember { mutableStateOf("") }
         var searching by rememberSaveable { mutableStateOf(false) }
@@ -56,10 +59,8 @@ fun Nodes(state: DemoState, bottom: Dp, say: (String) -> Unit, profiles: () -> U
         val shown = if (sort) matches.sortedBy { p.directory[it].delay(round).takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE } else matches
         val cols = if (LocalConfiguration.current.screenWidthDp >= 650) 3
             else if (LocalDensity.current.fontScale > 1.18f || LocalConfiguration.current.screenWidthDp < 355) 1 else 2
+        NodeHeader(state, p) { draft = it }
         Feed(bottom) {
-            item("group-bar") {
-                GroupBar(state, p) { draft = it }
-            }
             item("group-card") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),

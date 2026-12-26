@@ -14,7 +14,9 @@ internal class NetworkExit {
     var info by mutableStateOf<ExitInfo?>(null)
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
+    var manual = false
     fun request() {
+        manual = true
         failed = false
         info = null
         loading = true
@@ -22,7 +24,8 @@ internal class NetworkExit {
 }
 
 @Composable
-internal fun rememberNetworkExit(enabled: Boolean): NetworkExit {
+internal fun rememberNetworkExit(enabled: Boolean, onFailure: () -> Unit): NetworkExit {
+    val report by rememberUpdatedState(onFailure)
     val manager = LocalContext.current.getSystemService(ConnectivityManager::class.java)
     var network by remember(enabled) { mutableStateOf(if (enabled) manager?.activeNetwork else null) }
     DisposableEffect(enabled, manager) {
@@ -45,7 +48,9 @@ internal fun rememberNetworkExit(enabled: Boolean): NetworkExit {
             throw e
         } catch (_: Exception) {
             state.failed = true
+            if (state.manual) report()
         } finally {
+            state.manual = false
             state.loading = false
         }
     }

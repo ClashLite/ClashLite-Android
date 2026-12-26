@@ -4,16 +4,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
 }
 
+// 未配置校验值时关闭本地预览入口。配置文件只含盐和派生值。
+val debugAccess = providers.gradleProperty("clashLiteDebugAccessFile").orNull
+    ?.let { file(it) }
+    ?: providers.environmentVariable("LOCALAPPDATA").orNull
+        ?.let { file("$it/ClashLite-Signing/debug-access.txt") }
+val debugVerifier = debugAccess?.let { providers.fileContents(layout.file(provider { it })).asText.orNull }
+    ?.trim().orEmpty()
+require(debugVerifier.isEmpty() || debugVerifier.matches(Regex("[a-zA-Z0-9+/]{22}==[.][a-zA-Z0-9+/]{43}=")))
+
 android {
     namespace = "app.clashlite"
     compileSdk = 36
+    androidResources { localeFilters += listOf("en", "zh") }
     defaultConfig {
         applicationId = "app.clashlite"
         ndk { abiFilters += "arm64-v8a" }
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.0-beta.1"
+        buildConfigField("String", "DEBUG_VERIFIER", "\"$debugVerifier\"")
+        versionCode = 4
+        versionName = "0.1.1"
     }
     packaging { jniLibs.useLegacyPackaging = true }
     buildFeatures { compose = true; buildConfig = true }

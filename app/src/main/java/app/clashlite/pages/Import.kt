@@ -147,7 +147,7 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                 }.getOrNull()
             }
             busy = false
-            if (text == null) error = if (qr) R.string.scan_fail else R.string.read_fail
+            if (text == null) state.warn(if (qr) R.string.scan_fail else R.string.read_fail)
             else {
                 if (!qr && incoming?.uri == uri && !isYamlDocument(text)) source = 2
                 replace(text.trim().removePrefix("\uFEFF"))
@@ -178,10 +178,10 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LiteTool({
                         runCatching { file.launch(arrayOf(if (source == 1) "*/*" else "image/*")) }
-                            .onFailure { error = R.string.read_fail }
+                            .onFailure { state.warn(R.string.read_fail) }
                     }) { Text(tr(if (source == 1) R.string.choose_file else R.string.choose_image)) }
                     if (source == 3) LiteTool({
-                        runCatching { camera.launch(null) }.onFailure { error = R.string.scan_fail }
+                        runCatching { camera.launch(null) }.onFailure { state.warn(R.string.scan_fail) }
                     }) { Text(tr(R.string.scan)) }
                 }
             }
@@ -194,7 +194,6 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
         if (error != 0) Caption(tr(error), palette.error)
         result?.let {
             if (replacing != null && candidate == null) Caption(tr(R.string.yaml_invalid), palette.error)
-            else Caption(tr(R.string.check_pass), palette.tertiary)
             if (replacing != null && candidate != null) Changes(replacing, requireNotNull(candidate))
             if (it.count > 0) Caption(tr(R.string.import_count) + " · " + it.count)
             if (it.managed.isNotEmpty()) Caption(tr(R.string.managed) + " · " + it.managed.joinToString())
@@ -222,17 +221,18 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                         error = when {
                             result != null || site != null -> 0
                             raw.trim().startsWith("wireguard://", true) -> R.string.wireguard_yaml
-                            providerFailed -> R.string.provider_invalid
-                            raw.trim().startsWith("https://", true) -> R.string.download_failed
+                            providerFailed -> { state.warn(R.string.provider_invalid); 0 }
+                            raw.trim().startsWith("https://", true) -> { state.warn(R.string.download_failed); 0 }
                             else -> R.string.check_fail
                         }
+                        if (inspection != null && (replacing == null || replacement != null)) state.warn(R.string.check_pass)
                         busy = false
                     }
                 } else if (replacing != null) {
                     when {
                         state.profile?.id == replacing.id && (state.busy || state.running) ->
-                            error = R.string.stop_before_change
-                        state.profiles.find { it.id == replacing.id } != replacing -> error = R.string.conflict
+                            state.warn(R.string.stop_before_change)
+                        state.profiles.find { it.id == replacing.id } != replacing -> state.warn(R.string.conflict)
                         candidate == null -> error = R.string.yaml_invalid
                         else -> {
                             state.save(requireNotNull(candidate).copy(name = name.trim()), true)

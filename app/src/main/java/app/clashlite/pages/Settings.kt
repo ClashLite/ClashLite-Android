@@ -82,7 +82,7 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
                         }
                         PrefLink(tr(R.string.vpn_settings)) { openSystemVpn(context, say) }
                         SettingDivider()
-                        TileShortcut(say)
+                        TileShortcut(state, say)
                     }
                     2 -> Panel { NetworkControls(state) }
                     3 -> Panel {
@@ -174,7 +174,11 @@ private fun CollapsibleNoticeRow(title: String, open: Boolean, toggle: () -> Uni
 }
 
 @Composable
-private fun AboutHeader(version: String, checking: Boolean, enabled: Boolean, check: () -> Unit) {
+private fun AboutHeader(version: String, checking: Boolean, enabled: Boolean, check: () -> Unit, debug: () -> Unit) {
+    val taps = remember { DebugTaps() }
+    val trigger = if (app.clashlite.BuildConfig.DEBUG_VERIFIER.isEmpty()) Modifier else Modifier.clickable {
+        if (taps.tap(android.os.SystemClock.elapsedRealtime())) debug()
+    }
     val versionLabel = tr(R.string.version) + " " + version
     val update = tr(if (checking) R.string.testing else R.string.check_updates)
     val measure = androidx.compose.ui.text.rememberTextMeasurer()
@@ -196,7 +200,7 @@ private fun AboutHeader(version: String, checking: Boolean, enabled: Boolean, ch
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
             Image(androidx.compose.ui.res.painterResource(R.drawable.cat), null,
-                Modifier.size(if (compact) 38.dp else 52.dp).clip(CircleShape))
+                Modifier.size(if (compact) 38.dp else 52.dp).clip(CircleShape).then(trigger))
             BoxWithConstraints(Modifier.weight(1f)) {
                 val subtitle = when {
                     measure.measure(full, subtitleStyle).size.width <= constraints.maxWidth -> full
@@ -204,7 +208,7 @@ private fun AboutHeader(version: String, checking: Boolean, enabled: Boolean, ch
                     else -> "v$version"
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Clash Lite", style = titleStyle, letterSpacing = (-.4).sp)
+                    Text("Clash Lite", modifier = trigger, style = titleStyle, letterSpacing = (-.4).sp)
                     Text(subtitle, style = subtitleStyle, maxLines = 1, softWrap = false,
                         color = palette.onSurfaceVariant, modifier = Modifier.horizontalScroll(rememberScrollState()))
                 }
@@ -227,8 +231,10 @@ private fun AboutTab(version: String, updates: AppUpdates, say: (String) -> Unit
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AboutHeader(version, updates.status == R.string.testing, !updates.transferring, updates::checkNow)
-        UpdatePanel(updates, say)
+        var debug by remember { mutableStateOf(false) }
+        AboutHeader(version, updates.checking, !updates.transferring, updates::checkNow) { debug = true }
+        if (debug) DebugGate(say) { debug = false }
+        UpdatePanel(updates)
 
         Panel {
             SectionTitle(R.drawable.ic_info, tr(R.string.about_section_info))
@@ -363,7 +369,7 @@ private fun openSystemVpn(context: android.content.Context, say: (String) -> Uni
 }
 
 @Composable
-private fun PrefLink(label: String, click: () -> Unit) {
+internal fun PrefLink(label: String, click: () -> Unit) {
     SettingDivider()
     SettingRow(label, open = click) {
         Glyph(R.drawable.ic_arrow_right_01, size = 16.dp, tint = palette.onSurfaceVariant)
@@ -398,17 +404,18 @@ internal fun DnsEditor(state: DemoState, p: Profile, say: (String) -> Unit, clos
 private fun RuleData(state: DemoState, say: (String) -> Unit) {
     val context = LocalContext.current
     var task by remember { mutableIntStateOf(0) }
-    var ready by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(task) {
         val action = task
         if (action == 0) {
-            ready = withContext(Dispatchers.IO) { runCatching { context.geoReady(true) }.getOrDefault(false) }
+            if (ready == null) ready = withContext(Dispatchers.IO) { runCatching { context.geoReady(true) }.getOrDefault(false) }
             return@LaunchedEffect
         }
         val geo = action == R.string.geo_install
         val ok = withContext(Dispatchers.IO) {
             runCatching { if (geo) { context.installGeo(); true } else context.syncRules(true) }.getOrDefault(false)
         }
+        if (geo) ready = ok
         state.log(action,ok)
         say(context.getString(if (geo) (if (ok) R.string.geo_ready else R.string.geo_fail)
             else if (ok) R.string.verified else R.string.verify_fail))
@@ -421,7 +428,11 @@ private fun RuleData(state: DemoState, say: (String) -> Unit) {
             enabled = task == 0) { task = R.string.rule_check }
         SettingDivider()
         SettingAction("GeoSite · GeoIP", tr(if (task == R.string.geo_install) R.string.testing else R.string.geo_install),
-            tr(if (ready) R.string.geo_ready else R.string.geo_info), enabled = task == 0) {
+            tr(when (ready) {
+                null -> R.string.testing
+                true -> R.string.geo_ready
+                false -> R.string.geo_info
+            }), enabled = task == 0) {
             if (state.busy || state.running) say(context.getString(R.string.stop_before_change))
             else task = R.string.geo_install
         }
@@ -429,44 +440,61 @@ private fun RuleData(state: DemoState, say: (String) -> Unit) {
 }
 
 @Composable
-private fun TileShortcut(say: (String) -> Unit) {
+private fun TileShortcut(state: DemoState, say: (String) -> Unit) {
     val context = LocalContext.current
-    if (android.os.Build.VERSION.SDK_INT < 33) {
-        Caption(tr(R.string.pref_tile_hint))
-        return
-    }
     var requested by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
-    SettingAction(tr(R.string.pref_shortcuts), tr(R.string.tile_preview), enabled = !requested) { preview = true }
+    SettingAction(tr(R.string.pref_shortcuts), tr(R.string.pref_add_tile), enabled = !requested) { preview = true }
     if (!preview) return
-    LiteDialog(tr(R.string.pref_shortcuts), { preview = false }, tr(R.string.cancel)) {
-        Row(Modifier.fillMaxWidth().background(palette.primaryContainer, RoundedCornerShape(22.dp))
-            .padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(42.dp).background(palette.primary, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_tile_cat, size = 32.dp, tint = palette.onPrimary)
-            }
-            Text("ClashLite", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.onPrimaryContainer)
+    TilePrompt(state.running, state.protection.managed, false, { preview = false }) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            preview = false
+            requested = true
+            runCatching {
+                context.getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+                    android.content.ComponentName(context,app.clashlite.vpn.VpnTile::class.java),
+                    "ClashLite", android.graphics.drawable.Icon.createWithResource(context,R.drawable.ic_tile_cat),
+                    context.mainExecutor
+                ) { result ->
+                    requested = false
+                    say(context.getString(when (result) {
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.pref_tile_added
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.tile_exists
+                        else -> R.string.pref_tile_skip
+                    }))
+                }
+            }.onFailure { requested = false; say(context.getString(R.string.pref_tile_hint)) }
         }
-        Caption(tr(R.string.tile_explain))
+    }
+}
+
+@Composable
+internal fun TilePrompt(running: Boolean, managed: Boolean, demo: Boolean, close: () -> Unit, add: () -> Unit) {
+    val supported = android.os.Build.VERSION.SDK_INT >= 33
+    LiteDialog(tr(R.string.pref_shortcuts), close, tr(R.string.cancel)) {
+        if (demo) Caption(tr(R.string.debug_preview), palette.primary)
+        val fill = if (running) palette.primaryContainer else palette.surfaceContainerLow
+        val ink = if (running) palette.onPrimaryContainer else palette.onSurface
+        Surface(Modifier.fillMaxWidth(), color = fill, shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).background(if (running) palette.primary else palette.surface, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Glyph(R.drawable.ic_tile_cat, size = 30.dp, tint = if (running) palette.onPrimary else palette.primary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("ClashLite", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                    Caption(tr(app.clashlite.vpn.tileAction(running, false, managed)))
+                }
+                NetworkTag(tr(if (running) R.string.connected else R.string.off))
+            }
+        }
+        Caption(tr(if (supported) R.string.tile_explain else R.string.pref_tile_hint))
         DialogFooter(divided = true) {
-            LiteTool({ preview = false }) { Text(tr(R.string.cancel)) }
-            LiteAction({
-                preview = false
-                requested = true
-                runCatching {
-                    context.getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
-                        android.content.ComponentName(context,app.clashlite.vpn.VpnTile::class.java),
-                        "ClashLite", android.graphics.drawable.Icon.createWithResource(context,R.drawable.ic_tile_cat),
-                        context.mainExecutor
-                    ) { result ->
-                        requested = false
-                        val added = result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
-                            result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
-                        say(context.getString(if (added) R.string.pref_tile_added else R.string.pref_tile_skip))
-                    }
-                }.onFailure { requested = false; say(context.getString(R.string.pref_tile_hint)) }
-            }, enabled = !requested) { Text(tr(R.string.pref_add_tile)) }
+            if (supported) {
+                LiteTool(close) { Text(tr(R.string.cancel)) }
+                LiteAction(add) { Text(tr(R.string.pref_add_tile)) }
+            } else LiteAction(close) { Text(tr(R.string.done)) }
         }
     }
 }

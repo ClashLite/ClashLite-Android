@@ -11,6 +11,48 @@ class AppUpdatesTest {
     private val url = "https://github.com/ClashLite/ClashLite-Android/releases/download/v$version/ClashLite-arm64.apk"
     private val release = Release(version, url, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3)
 
+    @Test fun rollingRateAndEta() {
+        val meter = DownloadMeter(1000)
+        val first = meter.sample(500, 1500)
+        assertEquals(1000L, first.rate)
+        assertEquals(2L, first.remainingSeconds(1501))
+        assertEquals(0L, first.remainingSeconds(500))
+        assertEquals(2000L, meter.sample(2000, 2000).rate)
+        val paused = meter.sample(2000, 4000)
+        assertEquals(0L, paused.rate)
+        assertNull(paused.remainingSeconds(3000))
+        assertEquals(0L, meter.sample(10, 4500).rate)
+    }
+
+    @Test fun debugGateFailsClosed() {
+        assertFalse(app.clashlite.pages.verifyDebugAccess("sample".toCharArray(), ""))
+        assertFalse(app.clashlite.pages.verifyDebugAccess("sample".toCharArray(), "invalid"))
+        assertEquals(30, app.clashlite.pages.remainingWait(31000, 1000))
+        assertEquals(1, app.clashlite.pages.remainingWait(31000, 30999))
+        assertEquals(0, app.clashlite.pages.remainingWait(31000, 31000))
+        assertEquals(0, app.clashlite.pages.remainingWait(31000, 0))
+    }
+
+    @Test fun debugNeedsFiveConsecutiveTaps() {
+        val taps = app.clashlite.pages.DebugTaps()
+        repeat(4) { assertFalse(taps.tap(100L * it)) }
+        repeat(4) { assertFalse(taps.tap(2000L + it * 100)) }
+        assertTrue(taps.tap(2400))
+        assertFalse(taps.tap(2500))
+    }
+
+    @Test fun tileActionsFollowServiceState() {
+        assertEquals(R.string.start, app.clashlite.vpn.tileAction(false, false, false))
+        assertEquals(R.string.stop, app.clashlite.vpn.tileAction(true, false, false))
+        assertEquals(R.string.vpn_connecting, app.clashlite.vpn.tileAction(true, true, false))
+        assertEquals(R.string.vpn_settings, app.clashlite.vpn.tileAction(true, false, true))
+    }
+
+    @Test fun vpnRatesShowUpThenDown() {
+        val flow = app.clashlite.vpn.Flow(1024, 2048, 1)
+        assertEquals("↑ 1.00 KB/s    ↓ 2.00 KB/s", app.clashlite.vpn.notificationRates(flow))
+    }
+
     @Test fun channelsAndOrder() {
         assertFalse(acceptsChannel(version, setOf("beta"), false))
         assertTrue(acceptsChannel(version, setOf("beta"), true))
@@ -27,6 +69,16 @@ class AppUpdatesTest {
         assertThrows(IllegalArgumentException::class.java) { release.downloadUrl("example.org") }
         for (bad in listOf(url.replace("github.com","example.org"), url.replace(version,"1.0.0"), "$url.exe"))
             assertThrows(IllegalArgumentException::class.java) { release.copy(url = bad).downloadUrl("direct") }
+    }
+
+    @Test fun updateFeedbackIsQuietUnlessRequestedOrNew() {
+        for (result in listOf(R.string.release_error, R.string.up_to_date, R.string.no_android)) {
+            assertTrue(shouldNotifyUpdate(true, result, null, null))
+            assertFalse(shouldNotifyUpdate(false, result, null, null))
+        }
+        assertTrue(shouldNotifyUpdate(false, R.string.release_available, null, release))
+        assertFalse(shouldNotifyUpdate(false, R.string.release_available, release, release.copy(size = 5)))
+        assertTrue(shouldNotifyUpdate(true, R.string.release_available, release, release))
     }
 
     @Test fun releaseContract() {

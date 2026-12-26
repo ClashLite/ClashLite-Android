@@ -71,26 +71,22 @@ fun Profiles(state: DemoState, bottom: Dp, say: (String) -> Unit) {
                 it.source == 0 && it.subscription?.encryptedLink != null &&
                     (it.id != state.profile?.id || (!state.running && !state.busy))
             }.map { it.id }
-            val selected = when {
-                batch != null -> 1
-                merge -> 2
-                code != null -> 3
-                else -> 0
-            }
-            AdaptiveTabs(
-                labels = listOf(tr(R.string.profile_import_action),
-                    tr(if (batch == null) R.string.profile_update_action else R.string.cancel),
-                    tr(R.string.profile_merge_action), tr(R.string.profile_share_action)),
-                selected = selected,
-                actionsEnabled = listOf(true, ids.isNotEmpty() || batch != null, state.profiles.size >= 2, shareable != null)
-            ) { action ->
-                when (action) {
-                    0 -> importing = true
-                    1 -> batch = if (batch == null) ids else null
-                    2 -> merge = true
-                    3 -> code = shareable
+            ActionGrid(listOf(
+                ButtonAction(tr(R.string.profile_import_action), R.drawable.ic_plus_sign, tone = Tone.Primary) {
+                    importing = true
+                },
+                ButtonAction(tr(if (batch == null) R.string.profile_update_action else R.string.cancel),
+                    if (batch == null) R.drawable.ic_refresh else R.drawable.ic_cancel_01,
+                    enabled = ids.isNotEmpty() || batch != null) {
+                    batch = if (batch == null) ids else null
+                },
+                ButtonAction(tr(R.string.profile_merge_action), R.drawable.ic_layers, enabled = state.profiles.size >= 2) {
+                    merge = true
+                },
+                ButtonAction(tr(R.string.profile_share_action), R.drawable.ic_qr_code, enabled = shareable != null) {
+                    code = shareable
                 }
-            }
+            ))
             if (state.running || state.busy) Caption(tr(R.string.library_locked))
             state.deleted?.let { old ->
                 LiteTool({

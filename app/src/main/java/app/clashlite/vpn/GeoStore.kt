@@ -52,6 +52,7 @@ internal suspend fun prepareGeo(home: File, open: (String) -> java.io.InputStrea
         // UI 手动修复和 :vpn 自动准备可能并发，独立临时文件仅在校验后替换。
         val tmp = File.createTempFile(name, ".part", home)
         try {
+            val digest = MessageDigest.getInstance("SHA-256")
             open(name).use { input ->
                 tmp.outputStream().use { out ->
                     val buffer = ByteArray(65536)
@@ -62,11 +63,13 @@ internal suspend fun prepareGeo(home: File, open: (String) -> java.io.InputStrea
                         if (n < 0) break
                         size += n
                         require(size <= LIMIT)
+                        digest.update(buffer, 0, n)
                         out.write(buffer, 0, n)
                     }
                 }
             }
-            if (!tmp.validGeo(hash)) throw MissingGeo()
+            // 在复制过程中完成摘要计算，避免再次读取整个临时文件。
+            if (digest.digest().joinToString("") { "%02x".format(it) } != hash) throw MissingGeo()
             Files.move(tmp.toPath(), dest.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
         } finally {
             tmp.delete()

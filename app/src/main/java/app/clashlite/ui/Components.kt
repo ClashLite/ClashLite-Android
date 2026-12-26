@@ -50,6 +50,16 @@ private val night = darkColorScheme(
 
 internal val ColorScheme.isDark: Boolean get() = background.luminance() < .4f
 
+// 与桌面 Dev 的 pages::latency 一致。负值表示未测，零表示超时。
+internal fun ColorScheme.latencyColor(ms: Int): Color = when {
+    ms < 0 -> onSurfaceVariant
+    ms == 0 -> error
+    ms < 100 -> tertiary
+    ms < 300 -> primary
+    ms <= 500 -> if (isDark) Color(0xffffc166) else Color(0xff985000)
+    else -> error
+}
+
 internal fun ColorScheme.panelBorder(highlighted: Boolean = false): BorderStroke? =
     if (highlighted) BorderStroke(1.5.dp, primary.copy(if (isDark) .48f else .28f)) else null
 
@@ -159,6 +169,7 @@ fun LiteDialog(title: String, close: () -> Unit, dismiss: String = stringResourc
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false,
         securePolicy = if (secure) androidx.compose.ui.window.SecureFlagPolicy.SecureOn
             else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
+        NoticeOverlay(modal = true)
         Surface(Modifier.padding(horizontal = 20.dp, vertical = 16.dp).widthIn(max = 460.dp)
             .fillMaxWidth().semantics { paneTitle = title }, shape = MaterialTheme.shapes.extraLarge,
             color = palette.surface, border = null,
@@ -183,6 +194,7 @@ fun LiteSheet(title: String, close: () -> Unit, leading: (@Composable () -> Unit
         contentColor = palette.onSurface, dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)) {
+        NoticeOverlay(modal = true)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(top = 10.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.align(Alignment.CenterHorizontally).size(34.dp, 4.dp)
@@ -337,6 +349,7 @@ fun Capsule(message: String, modifier: Modifier) {
 internal fun ToolDialog(title: String,close: () -> Unit,content: @Composable ColumnScope.() -> Unit) {
     Dialog(close,properties = DialogProperties(usePlatformDefaultWidth = false,
         securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+        NoticeOverlay(modal = true)
         Surface(Modifier.padding(12.dp).widthIn(max = 800.dp).fillMaxWidth().fillMaxHeight(.94f)
             .semantics { paneTitle = title },shape = panelShape,
             color = palette.surface, border = null,
@@ -356,4 +369,16 @@ internal fun ToolDialog(title: String,close: () -> Unit,content: @Composable Col
 @Composable
 internal fun SettingDivider() {
     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = palette.outlineVariant.copy(if (palette.isDark) .85f else .75f))
+}
+
+@Composable
+internal fun PageHeader(page: Page, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(R.drawable.cat), null,
+            Modifier.size(36.dp).clip(CircleShape).border(1.dp, palette.primary.copy(.20f), CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Text(if (page == Page.Home) "ClashLite" else stringResource(page.title),
+            fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.3).sp, modifier = Modifier.weight(1f))
+        actions()
+    }
 }

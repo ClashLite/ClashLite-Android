@@ -31,6 +31,13 @@ internal fun openVpnSettings(context: Context, unavailable: () -> Unit) {
 internal data class QuickState(val session: String, val stop: PendingIntent?, val managed: Boolean)
 internal val quickState = MutableStateFlow<QuickState?>(null)
 
+internal fun tileAction(running: Boolean, starting: Boolean, managed: Boolean) = when {
+    starting -> R.string.vpn_connecting
+    !running -> R.string.start
+    managed -> R.string.vpn_settings
+    else -> R.string.stop
+}
+
 class VpnTile : TileService() {
     private var listener: Job? = null
 
@@ -46,12 +53,8 @@ class VpnTile : TileService() {
                         else -> Tile.STATE_ACTIVE
                     }
                     label = "ClashLite"
-                    val description = getString(when {
-                        current == null -> R.string.start
-                        current.stop == null -> R.string.vpn_connecting
-                        current.managed -> R.string.vpn_settings
-                        else -> R.string.stop
-                    })
+                    val description = getString(tileAction(current != null,
+                        current != null && current.stop == null, current?.managed == true))
                     contentDescription = "ClashLite · $description"
                     if (Build.VERSION.SDK_INT >= 29) subtitle = description
                     updateTile()
@@ -77,6 +80,8 @@ class VpnTile : TileService() {
         if (isLocked) unlockAndRun(action) else action.run()
     }
 
+    // API 26–33 只有 Intent 重载，34 起走 PendingIntent。
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     @Suppress("DEPRECATION")
     private fun launchControl(managed: Boolean) {
         val intent = if (managed) Intent(Settings.ACTION_VPN_SETTINGS) else Intent().setClassName(this, TILE_ENTRY)
@@ -88,7 +93,7 @@ class VpnTile : TileService() {
 }
 
 internal fun TunnelService.vpnNotification(session: String, members: IntArray, selected: Int,
-                                           direct: Boolean, failed: Boolean = false, managed: Boolean = false, balanced: Boolean = false): Notification {
+                                           direct: Boolean, failed: Boolean = false, managed: Boolean = false, balanced: Boolean = false, flow: Flow = Flow(0, 0, -1)): Notification {
     val manager = getSystemService(NotificationManager::class.java)
     val channel = "vpn"
     if (manager.getNotificationChannel(channel) == null)
@@ -101,13 +106,11 @@ internal fun TunnelService.vpnNotification(session: String, members: IntArray, s
     val body = when {
         failed -> getString(R.string.node_change_failed)
         position < 0 -> getString(R.string.vpn_connecting)
-        direct -> getString(R.string.direct)
-        balanced -> getString(R.string.balance)
-        else -> getString(R.string.vpn_position,position + 1,members.size)
+        else -> notificationRates(flow)
     }
     val builder = Notification.Builder(this,channel).setSmallIcon(R.drawable.ic_server_stack_01)
         .setContentTitle("ClashLite VPN").setContentText(body).setContentIntent(open)
-        .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+        .setShowWhen(false).setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
     val stop = when {
         position < 0 -> null
         managed -> PendingIntent.getActivity(this,4,Intent(Settings.ACTION_VPN_SETTINGS),PendingIntent.FLAG_IMMUTABLE)

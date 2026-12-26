@@ -42,7 +42,8 @@ internal class Monitor(context: Context, private val core: Concord) {
     private var lastWrite = SystemClock.elapsedRealtime()
     private val mutex = Mutex()
     private var timer: Job? = null
-    private var lastFlow = Flow(0,0,-1)
+    private val power = context.getSystemService(android.os.PowerManager::class.java)
+    @Volatile private var lastFlow = Flow(0,0,-1)
     @Volatile private var active = false
 
     private fun save() {
@@ -54,7 +55,9 @@ internal class Monitor(context: Context, private val core: Concord) {
         lastWrite = SystemClock.elapsedRealtime()
     }
 
-    suspend fun start(scope: CoroutineScope) {
+    fun rates() = lastFlow
+
+    suspend fun start(scope: CoroutineScope, changed: () -> Boolean) {
         mutex.withLock {
             core.call("traffic.reset")
             counter.begin(0)
@@ -62,9 +65,19 @@ internal class Monitor(context: Context, private val core: Concord) {
             active = true
         }
         timer = scope.launch {
+            var lastPublished = Flow(0,0,-1)
             while (isActive) {
-                delay(30000)
-                runCatching { snapshot() }
+                delay(if (power?.isInteractive == false) 10000L else 1000L)
+                runCatching {
+                    val old = lastPublished
+                    val current = mutex.withLock {
+                        if (active) sample(false)
+                        lastFlow
+                    }
+                    if (old.up != current.up || old.down != current.down) {
+                        if (changed()) lastPublished = current
+                    }
+                }
             }
         }
     }

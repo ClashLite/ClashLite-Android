@@ -41,7 +41,7 @@ app/src/main/res/raw 中的 mainland.yaml 与 overseas.yaml 取自 ClashLite-Rul
 - [Concord Android 源码](https://github.com/concord-net/concord/tree/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android)，v0.1.0+3，GPL-3.0-or-later。[许可证](native/Concord-LICENSE) 与 [上游第三方声明](native/Concord-THIRD_PARTY_NOTICES.md) 随项目保留。CA 使用上游 CI 指定的 Mozilla 证书包 cacert-2026-09-25.pem，MPL-2.0，SHA-256 a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505。
 - ARM64 版本按锁文件编译，关闭 LTO，codegen-units 为 8，未构建可选的 Go tsnet。JNI 由 native/bridge.c 生成，均使用 16 KiB ELF 段对齐。编译工具 libclang 18.1.1 只用于 bindgen。仓库不包含编译的内核。发布前复核完整许可证、对应源码和可重建资料。
 - libconcord.so SHA-256 c9e6c253e0033149445a0de7c0fa98df90edf01a33d6801afc6d01c70c07ddfb
-- liblite.so SHA-256 e1801b4a06ee502b0c27a492be054b97c188a360df8104b9a654c40b325a070f
+- liblite.so SHA-256 bb6be2ff10f0a075986302e73bd4f599704b017121256ee1fcbce864458ce592
 
 ## 规则与地理数据
 

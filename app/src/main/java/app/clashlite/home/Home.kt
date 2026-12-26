@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.*
 import app.clashlite.R
 import app.clashlite.demo.*
 import app.clashlite.vpn.EXIT
+import app.clashlite.vpn.MANUAL_EXIT
 import app.clashlite.pages.*
 import app.clashlite.ui.*
 import java.util.Locale
@@ -42,7 +43,9 @@ fun Home(state: DemoState, active: Boolean, bottom: Dp, extraCards: Int,
     val start = state.start
     val context = LocalContext.current
     val clock = demoClock(start, active && running)
-    val local = rememberNetworkExit(active && !running && state.synced && !state.busy)
+    val local = rememberNetworkExit(active && !running && state.synced && !state.busy) {
+        say(context.getString(R.string.no_exit))
+    }
     var picking by remember(p?.id, p?.active, mode) { mutableStateOf(false) }
     if (picking && p != null) NodePicker(state, p, { picking = false }) {
         picking = false
@@ -123,7 +126,7 @@ fun Home(state: DemoState, active: Boolean, bottom: Dp, extraCards: Int,
                             )
                             Glyph(R.drawable.ic_arrow_down_01, size = 16.dp, tint = palette.primary)
                             Spacer(Modifier.width(8.dp))
-                            if (!balanced) DelayLabel(p?.delay(state.round) ?: 0)
+                            if (!balanced) DelayLabel(p?.delay(state.round) ?: -1)
                             Spacer(Modifier.width(6.dp))
                             if (!balanced && p != null) PingButton(state, p.exit)
                         }
@@ -175,7 +178,7 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
     val info = if (running) state.exitInfo else local.info
     val loading = if (running) state.checking == EXIT else local.loading
     val enabled = active && state.synced && !state.busy && state.checking == 0 && !loading
-    val query = { if (running) state.measure(EXIT, -1) else local.request() }
+    val query = { if (running) state.measure(EXIT, MANUAL_EXIT) else local.request() }
     val title = stringResource(if (running) R.string.exit_ip else R.string.network_ip)
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -186,12 +189,17 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
             }
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Caption(stringResource(when {
-                    loading -> R.string.checking_ip
-                    info == null -> R.string.network_source
-                    running -> R.string.vpn_link
-                    else -> R.string.current_link
-                }))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Caption(stringResource(when {
+                        loading -> R.string.checking_ip
+                        info == null -> R.string.network_source
+                        running -> R.string.vpn_link
+                        else -> R.string.current_link
+                    }))
+                    if (!loading && info != null && info.kind > 0) {
+                        NetworkTag(stringResource(if (info.kind == 1) R.string.mobile_network else R.string.hosting_network))
+                    }
+                }
             }
             if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, strokeCap = StrokeCap.Round)
             else if (info != null) IconTool(R.drawable.ic_refresh, stringResource(R.string.refresh), enabled, onClick = query)
@@ -199,14 +207,8 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
                 Text(stringResource(if (running || local.failed) R.string.retry_ip else R.string.query_ip))
             }
         }
-        if (info == null) {
-            if (!loading && (running || local.failed)) {
-                Spacer(Modifier.height(8.dp))
-                Caption(stringResource(R.string.no_exit), palette.error)
-            }
-            return@Panel
-        }
-        val locale = context.resources.configuration.locales[0]
+        if (info == null) return@Panel
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val code = info.country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty()
         val country = if (code.isEmpty()) "" else Locale.Builder().setRegion(code).build().getDisplayCountry(locale)
         val city = cityLabel(info.city, locale.language == "zh")
@@ -222,21 +224,15 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
                 IconTool(if (state.hidden) R.drawable.ic_eye else R.drawable.ic_eye_off,
                     stringResource(if (state.hidden) R.string.reveal else R.string.conceal)) { state.mask() }
             }
-            if (location.isNotBlank()) Row(Modifier.padding(bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (code.isNotEmpty()) Text(countryFlag(code), fontSize = 18.sp)
-                Caption(location)
-            }
-        }
-        if (code in regionCenters) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            RegionMap(code, country)
-        }
-        if (info.kind > 0 || info.risk >= 0) {
-            SettingDivider()
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (info.kind > 0) Caption(stringResource(if (info.kind == 1) R.string.mobile_network else R.string.hosting_network))
-                Spacer(Modifier.weight(1f))
+            if (location.isNotBlank() || info.risk >= 0) Row(
+                Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (code.isNotEmpty()) Text(countryFlag(code), fontSize = 18.sp)
+                    if (location.isNotBlank()) Caption(location)
+                }
                 if (info.risk >= 0) {
                     val riskColor = when (info.risk) {
                         in 0..24 -> palette.tertiary
@@ -244,13 +240,20 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
                         in 50..74 -> if (palette.isDark) Color(0xffffa16e) else Color(0xffb85012)
                         else -> palette.error
                     }
-                    Surface(shape = CircleShape, color = riskColor.copy(.12f)) {
-                        Text(stringResource(R.string.risk) + "  ${info.risk}/100",
+                    val score = "${info.risk}/100"
+                    val label = stringResource(R.string.risk) + "  " + score
+                    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <
+                        360 * LocalDensity.current.fontScale
+                    Surface(Modifier.semantics { contentDescription = label }, shape = CircleShape, color = riskColor.copy(.12f)) {
+                        Text(if (compact) score else label,
                             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = riskColor)
                     }
                 }
             }
+        }
+        if (code in regionCenters) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            RegionMap(code, country)
         }
     }
 }

@@ -37,7 +37,7 @@
     <string name="pref_default">Brand blue</string>
     <string name="pref_color">Color %1$s</string>
     <string name="pref_shortcuts">Quick Settings tile</string>
-    <string name="pref_tile_hint">Add ClashLite from the system Quick Settings editor.</string>
+    <string name="pref_tile_hint">Open Quick Settings, tap Edit and drag ClashLite into the active tiles.</string>
     <string name="pref_tile_added">Tile added or already available</string>
     <string name="pref_tile_skip">Tile was not added</string>
     <string name="pref_add_tile">Add tile</string>

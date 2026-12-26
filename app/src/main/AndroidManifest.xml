@@ -1,5 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -15,9 +16,14 @@
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <service android:name=".demo.UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true"/>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
+        </provider>
         <provider android:name=".vpn.StartupProvider" android:authorities="${applicationId}.startup"
             android:exported="false"/>
-        <service android:name=".vpn.TunnelService" android:exported="false" android:process=":vpn"
+        <!-- 系统已授权的 VpnService 符合 systemExempted 条件，无需申请精确闹钟权限。 -->
+        <service tools:ignore="ForegroundServicePermission" android:name=".vpn.TunnelService" android:exported="false" android:process=":vpn"
             android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="systemExempted">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
             <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true"/>

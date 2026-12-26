@@ -22,33 +22,36 @@ import app.clashlite.ui.*
 private val kinds = listOf(R.string.manual, R.string.auto, R.string.failover, R.string.rotation, R.string.chains, R.string.balance)
 
 @Composable
-fun GroupBar(state: DemoState, p: Profile, edit: (Pool) -> Unit) {
+internal fun NodeHeader(state: DemoState, p: Profile, edit: (Pool) -> Unit) {
     val active = p.pool
+    val newId = p.nextGroupId()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val inline = maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column {
+            PageHeader(Page.Nodes) {
+                if (inline) GroupTabs(state, p, Modifier.fillMaxWidth(.58f).padding(end = 8.dp))
+                if (active != null && !active.builtin) {
+                    IconTool(R.drawable.ic_sliders_horizontal, tr(R.string.edit)) { edit(active) }
+                }
+                IconTool(R.drawable.ic_plus_sign, tr(R.string.groups_edit)) {
+                    edit(Pool(newId, "", 0, emptyList(), 0))
+                }
+                IconTool(R.drawable.ic_link_01, tr(R.string.chains)) {
+                    edit(Pool(newId, "", CHAIN, emptyList(), 0))
+                }
+            }
+            if (!inline) GroupTabs(state, p, Modifier.fillMaxWidth().padding(bottom = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun GroupTabs(state: DemoState, p: Profile, modifier: Modifier) {
     val custom = p.groups.filterNot { it.builtin }
     val options = listOf(tr(R.string.auto), tr(R.string.balance), "PROXY") + custom.map { it.name }
     val ids = listOf(AUTO_GROUP, BALANCED_GROUP, 0) + custom.map { it.id }
-    val newId = p.nextGroupId()
-    Column(Modifier.fillMaxWidth()) {
-        ScrollableSegments(
-            labels = options,
-            selected = ids.indexOf(p.active).coerceAtLeast(0),
-            modifier = Modifier.fillMaxWidth(),
-            compact = true,
-            onCanvas = true
-        ) { idx ->
-            if (p.active != ids[idx]) state.save(p.activateGroup(ids[idx], options[idx]))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (active != null && !active.builtin) {
-                IconTool(R.drawable.ic_sliders_horizontal, tr(R.string.edit)) { edit(active) }
-            }
-            IconTool(R.drawable.ic_plus_sign, tr(R.string.groups_edit)) {
-                edit(Pool(newId, "", 0, emptyList(), 0))
-            }
-            IconTool(R.drawable.ic_link_01, tr(R.string.chains)) {
-                edit(Pool(newId, "", CHAIN, emptyList(), 0))
-            }
-        }
+    ScrollableSegments(options, ids.indexOf(p.active).coerceAtLeast(0), modifier, compact = true, onCanvas = true) { idx ->
+        if (p.active != ids[idx]) state.save(p.activateGroup(ids[idx], options[idx]))
     }
 }
 

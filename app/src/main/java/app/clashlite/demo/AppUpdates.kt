@@ -14,12 +14,13 @@ internal class AppUpdates(private val prefs: SharedPreferences) {
     var mirror by mutableStateOf(prefs.getString("app.mirror",null)?.takeIf { it in downloadMirrors }
         ?: downloadMirrors.first())
         private set
-    var status by mutableIntStateOf(0)
+    var checking by mutableStateOf(false)
         private set
     var release by mutableStateOf<Release?>(null)
         private set
     var manual by mutableStateOf(false)
         private set
+    var showRelease by mutableStateOf(false)
     var transferring by mutableStateOf(false)
     private var next = 0L
 
@@ -32,8 +33,9 @@ internal class AppUpdates(private val prefs: SharedPreferences) {
         if (transferring || beta == preview) return
         beta = preview
         prefs.edit().putBoolean("app.beta", preview).apply()
-        status = 0
+        checking = false
         release = null
+        showRelease = false
         manual = false
         next = 0
     }
@@ -45,44 +47,49 @@ internal class AppUpdates(private val prefs: SharedPreferences) {
     }
 
     fun checkNow() {
-        if (!transferring && status != R.string.testing) manual = true
+        if (!transferring && !checking) manual = true
     }
 
-    // 与前台生命周期绑定。与桌面相同，首次延迟 15 秒，成功间隔 3 小时，错误后 10 分钟再试。
-    suspend fun monitor(version: String, announce: (String) -> Unit) {
+    // 与前台生命周期绑定。每次冷启动立即检查，成功间隔 3 小时，错误后 10 分钟再试。
+    suspend fun monitor(version: String, announce: (Int) -> Unit) {
         if (!manual) {
             if (!automatic) return
-            delay(15000)
             delay((next - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
         }
         while (manual || automatic) {
-            if (transferring) { delay(15000); continue }
+            if (transferring || showRelease) { delay(15000); continue }
             val preview = beta
             val previous = release
-            val oldStatus = status
-            status = R.string.testing
-            try {
+            val requested = manual
+            checking = true
+            val result = try {
                 val candidate = withContext(Dispatchers.IO) { latestRelease(preview) }
                 currentCoroutineContext().ensureActive()
                 if (preview != beta) return
                 release = candidate?.takeIf { it.newerThan(version) }
-                status = when {
+                when {
                     candidate == null -> R.string.no_android
                     release == null -> R.string.up_to_date
                     else -> R.string.release_available
                 }
-                release?.takeIf { !manual && it != previous }?.let { announce(it.version) }
             } catch (e: CancellationException) {
-                if (preview == beta && status == R.string.testing) status = oldStatus
                 throw e
             } catch (_: Exception) {
-                status = R.string.release_error
-                release = null
+                R.string.release_error
+            } finally {
+                checking = false
             }
-            val interval = if (status == R.string.release_error) 600000L else 10800000L
+            // 手动检查总是反馈，自动检查只提醒首次发现的可用版本。
+            if (shouldNotifyUpdate(requested, result, previous, release)) {
+                if (result == R.string.release_available) showRelease = true else announce(result)
+            }
+            val interval = if (result == R.string.release_error) 600000L else 10800000L
             next = android.os.SystemClock.elapsedRealtime() + interval
-            if (manual) { manual = false; return }
+            if (requested) { manual = false; return }
             delay(interval)
         }
     }
 }
+
+internal fun shouldNotifyUpdate(manual: Boolean, result: Int, previous: Release?, current: Release?) =
+    manual || result == R.string.release_available && current != null && previous?.version != current.version

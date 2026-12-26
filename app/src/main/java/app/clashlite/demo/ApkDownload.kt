@@ -19,7 +19,7 @@ internal fun permittedDownload(url: URL, mirror: String): Boolean =
 
 internal class DigestMismatch : Exception()
 
-internal suspend fun Release.verifyCopy(input: InputStream, output: OutputStream) {
+internal suspend fun Release.verifyCopy(input: InputStream, output: OutputStream, progress: (Long) -> Unit = {}) {
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(65536)
     var count = 0L
@@ -31,13 +31,14 @@ internal suspend fun Release.verifyCopy(input: InputStream, output: OutputStream
         require(read > 0 && count <= MAX_APK_BYTES && (size == 0L || count <= size))
         digest.update(buffer, 0, read)
         output.write(buffer, 0, read)
+        progress(count)
     }
     val actual = digest.digest().joinToString("") { "%02x".format(it) }
     if (count == 0L || size > 0 && count != size || !actual.equals(sha,true)) throw DigestMismatch()
 }
 
-// 只在私有缓存中暂存。外部文档选择器只能接收已校验的内容。
-internal suspend fun Release.downloadVerified(mirror: String, file: File) {
+// 只在私有缓存中暂存。仅向系统安装器提供已校验的内容。
+internal suspend fun Release.downloadVerified(mirror: String, file: File, progress: (Long) -> Unit = {}) {
     var url = URL(downloadUrl(mirror))
     repeat(6) {
         currentCoroutineContext().ensureActive()
@@ -53,7 +54,7 @@ internal suspend fun Release.downloadVerified(mirror: String, file: File) {
                 301,302,303,307,308 -> url = URL(url, requireNotNull(connection.getHeaderField("Location")))
                 200 -> {
                     require(connection.contentLengthLong <= MAX_APK_BYTES)
-                    connection.inputStream.use { input -> file.outputStream().use { verifyCopy(input,it) } }
+                    connection.inputStream.use { input -> file.outputStream().use { verifyCopy(input,it,progress) } }
                     return
                 }
                 else -> error("Download failed")

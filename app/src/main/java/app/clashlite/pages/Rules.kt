@@ -39,10 +39,7 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
     var verifying by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var installing by remember { mutableStateOf(false) }
-    var installed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        installed = withContext(Dispatchers.IO) { runCatching { ctx.geoReady(true) }.getOrDefault(false) }
-    }
+    var installed by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(installing) {
         if (!installing) return@LaunchedEffect
         val ok = withContext(Dispatchers.IO) { runCatching { ctx.installGeo() }.isSuccess }
@@ -72,6 +69,12 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
     var pendingRefresh by remember(p.id) { mutableStateOf(false) }
     var seed by remember(p.id) { mutableStateOf("") }
     val view = tab
+    // 仅智能分流展示 Geo 状态，规则预览不使用数据库。
+    LaunchedEffect(view, installing) {
+        if (view == 3 && !installing && installed == null) {
+            installed = withContext(Dispatchers.IO) { runCatching { ctx.geoReady(true) }.getOrDefault(false) }
+        }
+    }
     val order = remember(p.routes, p.routeOrder) { orderedRoutes(p.routes, p.routeOrder) }
     val positions = remember(ids) { ids.withIndex().associate { it.value to it.index } }
     val missing = tr(R.string.rule_no_target)
@@ -114,6 +117,7 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
             value = withContext(Dispatchers.IO) {
                 runCatching { p.subscription?.sourceDocument()?.rules.orEmpty() }
             }
+            if (revision == 0 && value?.isFailure == true) say(ctx.getString(R.string.verify_fail))
         }
     }
     val source = sourceResult?.getOrNull().orEmpty()
@@ -147,7 +151,7 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
             side -> Panel {
                 Heading(tr(R.string.rule_editor_title))
                 Spacer(Modifier.height(8.dp))
-                Caption(tr(if (state.running) R.string.reconnect_rules else R.string.rule_idle_hint))
+                Caption(tr(R.string.rule_idle_hint))
             }
             else -> Unit
         }
@@ -246,10 +250,8 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
                                         }
                                         if (listings != null && listings.changed.size < p.overrides.size)
                                             Caption(tr(R.string.rule_lost), palette.error)
-                                        if (state.running) Caption(tr(R.string.reconnect_rules))
                                     }
                                 }
-                                if (sourceResult?.isFailure == true) item("failed") { Caption(tr(R.string.verify_fail),palette.error) }
                                 if (listings == null || sourceResult == null || (apps == null && listings.empty)) {
                                     item("loading") { EmptyHint(tr(R.string.testing), Modifier.fillParentMaxHeight(.35f)) }
                                 } else {
@@ -312,7 +314,7 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
                                 }
                             }
                             if (view == 1) {
-                                item("match") { RuleTester(p, installed, verifying, ::editRule) }
+                                item("match") { RuleTester(p, verifying, ::editRule) }
                                 item("customTools") {
                                     Panel {
                                         Heading(tr(R.string.custom_title), tr(R.string.add)) { adding = true }
@@ -356,7 +358,6 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
                                     Panel {
                                         Heading(tr(R.string.smart_title))
                                         SmartPanel(state, p, ids, targets, say)
-                                        if (state.running) Caption(tr(R.string.reconnect_rules))
                                     }
                                 }
                                 item("updates") {
@@ -371,7 +372,11 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
                                             if (state.running || state.busy) say(ctx.getString(R.string.stop_before_change))
                                             else installing = true
                                         }
-                                        Caption(tr(if (installed) R.string.geo_ready else R.string.geo_info))
+                                        Caption(tr(when (installed) {
+                                            null -> R.string.testing
+                                            true -> R.string.geo_ready
+                                            false -> R.string.geo_info
+                                        }))
                                         SettingDivider()
                                         Heading(tr(R.string.custom_dns), tr(R.string.edit)) { dns = true }
                                         Caption(tr(if (p.dns.isBlank()) R.string.dns_default else R.string.pref_custom_active))
@@ -430,7 +435,7 @@ fun Rules(state: DemoState, bottom: Dp, say: (String) -> Unit) {
 }
 
 @Composable
-private fun RuleTester(p: Profile, installed: Boolean, verifying: Boolean, edit: (String) -> Unit) {
+private fun RuleTester(p: Profile, verifying: Boolean, edit: (String) -> Unit) {
     val ctx = LocalContext.current
     Panel {
         var input by remember { mutableStateOf("") }
@@ -444,7 +449,7 @@ private fun RuleTester(p: Profile, installed: Boolean, verifying: Boolean, edit:
         val valid = if (endpoint) (input.isBlank() || address != null) &&
             (port.isBlank() || port.toIntOrNull() in 1..65535) &&
             (address != null || port.isNotBlank() || network != 0) else host != null
-        val preview by key(p, verifying, installed, valid) {
+        val preview by key(p, verifying, valid) {
             produceState<Result<Preview>?>(null) {
                 if (!valid) return@produceState
                 value = withContext(Dispatchers.IO) {

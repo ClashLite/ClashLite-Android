@@ -59,7 +59,7 @@
     <string name="rule_address">Address</string>
     <string name="rule_more_apps">Show more</string>
     <string name="rule_editor_title">Routing settings</string>
-    <string name="rule_idle_hint">Choose an app or website. Saved changes take effect on the next connection.</string>
+    <string name="rule_idle_hint">Select an app or website to edit its rule.</string>
     <string name="rule_choose_app">Choose app</string>
     <string name="rule_delete_title">Remove this route?</string>
     <string name="rule_reset_title">Restore the subscription target?</string>

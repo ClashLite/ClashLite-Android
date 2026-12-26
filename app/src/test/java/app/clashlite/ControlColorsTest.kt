@@ -6,6 +6,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ControlColorsTest {
+    @Test fun desktopLatencyBoundaries() {
+        for (dark in listOf(false, true)) {
+            val colors = liteColors(dark, 0)
+            assertEquals(colors.onSurfaceVariant, colors.latencyColor(-1))
+            for (ms in listOf(0, 501, 2000)) assertEquals(colors.error, colors.latencyColor(ms))
+            for (ms in listOf(1, 99)) assertEquals(colors.tertiary, colors.latencyColor(ms))
+            for (ms in listOf(100, 299)) assertEquals(colors.primary, colors.latencyColor(ms))
+            val amber = colors.latencyColor(300)
+            assertEquals(amber, colors.latencyColor(500))
+            assertEquals(5, listOf(-1, 0, 1, 100, 300).map(colors::latencyColor).distinct().size)
+            for (surface in listOf(colors.surface, colors.primaryContainer)) {
+                val a = amber.luminance() + .05f
+                val b = surface.luminance() + .05f
+                assertTrue(maxOf(a,b) / minOf(a,b) >= 4.5f)
+            }
+        }
+    }
+
     @Test fun readableActions() {
         val accents = listOf(0L, 0xff087c77, 0xff735ac7, 0xffbf4c75, 0xffb76416,
             0xff000000, 0xffffffff, 0xffffff00, 0xff0000ff, 0xff00ff00)

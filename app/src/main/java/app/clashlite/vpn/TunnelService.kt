@@ -313,7 +313,13 @@ class TunnelService : VpnService() {
                     }
                     liveMode = initial
                     stage = R.string.start_monitor
-                    monitor.start(scope)
+                    monitor.start(scope) {
+                        // 停止时会等待采样协程，避免在这里阻塞等待服务锁。
+                        if (lock.tryLock()) {
+                            try { if (session.isNotEmpty() && since != Long.MIN_VALUE) refreshNotification(); true }
+                            finally { lock.unlock() }
+                        } else false
+                    }
                     since = SystemClock.elapsedRealtime()
                     config = id
                     selected = index
@@ -421,7 +427,7 @@ class TunnelService : VpnService() {
     private var balance: String? = null
     private fun refreshNotification(failed: Boolean = false) {
         runCatching {
-            val notification = vpnNotification(session, members, selected, direct, failed, protection().managed, balance != null)
+            val notification = vpnNotification(session, members, selected, direct, failed, protection().managed, balance != null, monitor.rates())
             getSystemService(NotificationManager::class.java).notify(VPN_NOTIFICATION, notification)
         }
     }

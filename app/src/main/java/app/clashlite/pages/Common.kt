@@ -94,7 +94,10 @@ fun EmptyProfile(bottom: Dp, go: () -> Unit) {
 fun PingButton(state: DemoState, index: Int? = null) {
     val cancel = state.testing && (index == null || state.probingIndex == index)
     LiteTool({ if (index == null) state.probe() else state.probeNode(index) }, enabled = !state.busy || cancel, tone = Tone.Accent,
-        icon = if (cancel) R.drawable.ic_cancel_01 else R.drawable.ic_flash) {
+        icon = if (cancel) null else R.drawable.ic_flash) {
+        if (cancel) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+        }
         Text(tr(if (cancel) R.string.cancel else R.string.ping))
     }
 }
@@ -106,7 +109,8 @@ fun DelayLabel(ms: Int) {
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontWeight = if (ms > 0) FontWeight.SemiBold else FontWeight.Medium,
-        color = when { ms < 0 -> palette.onSurfaceVariant; ms == 0 -> palette.error; ms < 100 -> palette.tertiary; else -> palette.primary },
+        color = palette.latencyColor(ms),
+        maxLines = 1,
         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
     )
 }

@@ -124,6 +124,7 @@ private class VpnClient(
     private var bound = false
     private var ready = false
     private var pending = 0
+    private var manualExit = false
     private var file: File? = null
     private val control = Intent(context,TunnelService::class.java).setAction(CONTROL)
     private val replies = Messenger(object : Handler(Looper.getMainLooper()) {
@@ -294,10 +295,17 @@ private class VpnClient(
         if (!ready || (action != STATS && !state.running)) return notify(R.string.connect_first)
         if (action == SITES || action == EXIT) {
             state.checking = action
-            if (action == SITES) state.siteDelays = null else state.exitRequested = true
+            if (action == SITES) state.siteDelays = null else {
+                manualExit = id == MANUAL_EXIT
+                state.exitRequested = true
+            }
         }
         if (action == CANCEL_CHECK) state.checking = 0
-        runCatching { send(action, Bundle().apply { putLong("id",id); putLong("since",state.start) }) }.onFailure { state.checking = 0 }
+        runCatching { send(action, Bundle().apply { putLong("id",id); putLong("since",state.start) }) }.onFailure {
+            if (state.checking == action || action == CANCEL_CHECK) state.checking = 0
+            if (action == EXIT && manualExit) notify(R.string.no_exit)
+            else if (action in listOf(SITES, DROP, DNS_CLEAR)) notify(R.string.probe_failed)
+        }
     }
 
     private fun measurement(action: Int, data: Bundle, payload: android.content.ContentValues?) {
@@ -316,7 +324,11 @@ private class VpnClient(
         }
         if (event != null) state.log(event, data.getBoolean("ok"), core = true)
         if (!data.getBoolean("ok")) {
-            if (action != STATS && action != CONNECTIONS) notify(R.string.probe_failed)
+            when (action) {
+                EXIT -> if (manualExit) notify(R.string.no_exit)
+                STATS, CONNECTIONS -> Unit
+                else -> notify(R.string.probe_failed)
+            }
             return
         }
         when (action) {
@@ -333,7 +345,11 @@ private class VpnClient(
                 payload?.getAsString("city").orEmpty(),data.getInt("risk"),data.getInt("kind"))
             SITES -> state.siteDelays = data.getIntArray("delays")
             DNS_CLEAR -> { state.dnsResults = null; notify(R.string.dns_cleared) }
-            DNS_LOOKUP -> state.dnsResults = payload?.getAsString("answers").orEmpty().lines().filter { it.isNotEmpty() }
+            DNS_LOOKUP -> {
+                val answers = payload?.getAsString("answers").orEmpty().lines().filter { it.isNotBlank() }
+                state.dnsResults = answers.ifEmpty { null }
+                if (answers.isEmpty()) notify(R.string.no_results)
+            }
             DROP -> {
                 notify(R.string.flow_closed)
                 if (state.showConnections) measure(CONNECTIONS,-1)
@@ -500,3 +516,5 @@ private class VpnClient(
         bound = false
     }
 }
+
+internal const val MANUAL_EXIT = 1L

@@ -67,14 +67,13 @@ internal fun LocalConfig(state: DemoState, profile: Profile, close: () -> Unit, 
             busy -> Caption(tr(R.string.testing))
             candidate != null -> {
                 Changes(profile, candidate)
-                Caption(tr(R.string.check_pass))
                 DialogFooter(divided = true) {
                     LiteTool({ preview = null }) { Text(tr(R.string.edit)) }
                     LiteAction({
                         val current = state.profiles.find { it.id == profile.id }
                         when {
-                            state.busy || state.running -> error = R.string.stop_before_change
-                            current != profile -> error = R.string.conflict
+                            state.busy || state.running -> state.warn(R.string.stop_before_change)
+                            current != profile -> state.warn(R.string.conflict)
                             else -> {
                                 state.save(candidate, true)
                                 close()
@@ -95,7 +94,7 @@ internal fun LocalConfig(state: DemoState, profile: Profile, close: () -> Unit, 
                         }.getOrNull()
                     }
                     draft = raw
-                    error = if (raw == null) R.string.yaml_unavailable else 0
+                    if (raw == null) state.warn(R.string.yaml_unavailable)
                     busy = false
                 }
             }, icon = R.drawable.ic_eye) { Text(tr(R.string.reveal_yaml)) }
@@ -118,7 +117,7 @@ internal fun LocalConfig(state: DemoState, profile: Profile, close: () -> Unit, 
                                     profile.refreshed(data, System.currentTimeMillis())
                                 }.getOrNull()
                             }
-                            error = if (next == null) R.string.yaml_invalid else 0
+                            state.warn(if (next == null) R.string.yaml_invalid else R.string.check_pass)
                             preview = next
                             busy = false
                         }

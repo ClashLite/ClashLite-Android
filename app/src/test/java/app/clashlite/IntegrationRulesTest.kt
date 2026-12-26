@@ -7,6 +7,19 @@ import org.junit.Test
 import java.net.URI
 
 class IntegrationRulesTest {
+    @Test fun corruptGeoNeverReplacesExistingFile() = kotlinx.coroutines.runBlocking {
+        val home = java.nio.file.Files.createTempDirectory("geo-corrupt").toFile()
+        try {
+            val old = home.resolve("GeoSite.dat").apply { writeText("existing") }
+            val result = runCatching { prepareGeo(home) { "bad".byteInputStream() } }
+            assertTrue(result.exceptionOrNull() is MissingGeo)
+            assertEquals("existing", old.readText())
+            assertEquals(listOf("GeoSite.dat"), home.list()!!.toList())
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
     @Test fun offlineGeoBootstrapAndRepair() = kotlinx.coroutines.runBlocking {
         val home = java.nio.file.Files.createTempDirectory("geo-test").toFile()
         try {

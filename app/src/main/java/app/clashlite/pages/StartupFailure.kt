@@ -15,18 +15,18 @@ import kotlinx.coroutines.withContext
 internal fun StartupFailure(state: DemoState) {
     val context = LocalContext.current
     var downloading by remember { mutableStateOf(false) }
-    var feedback by remember { mutableIntStateOf(0) }
+    var repaired by remember { mutableStateOf(false) }
     val close = { state.startupFailure = 0 }
     LaunchedEffect(downloading) {
         if (!downloading) return@LaunchedEffect
         val ok = withContext(Dispatchers.IO) { runCatching { context.installGeo() }.isSuccess }
-        feedback = if (ok) R.string.geo_ready else R.string.geo_fail
+        repaired = ok
+        state.warn(if (ok) R.string.geo_ready else R.string.geo_fail)
         downloading = false
     }
-    LiteDialog(tr(R.string.start_failed),close) {
-        if (feedback != R.string.geo_ready) Text(tr(state.startupFailure))
-        if (feedback != 0) Caption(tr(feedback))
-        if (state.startupFailure == R.string.start_geo && feedback != R.string.geo_ready) {
+    LiteDialog(tr(if (repaired) R.string.start_retry else R.string.start_failed), close) {
+        if (!repaired) Text(tr(state.startupFailure))
+        if (state.startupFailure == R.string.start_geo && !repaired) {
             LiteAction({ downloading = true },enabled = !downloading && !state.busy) {
                 Text(tr(if (downloading) R.string.testing else R.string.geo_install))
             }

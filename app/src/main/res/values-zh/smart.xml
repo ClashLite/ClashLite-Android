@@ -59,7 +59,7 @@
     <string name="rule_address">地址</string>
     <string name="rule_more_apps">显示更多</string>
     <string name="rule_editor_title">分流设置</string>
-    <string name="rule_idle_hint">选择应用或网站，保存后将在下次连接时生效。</string>
+    <string name="rule_idle_hint">选择应用或网站以编辑分流规则。</string>
     <string name="rule_choose_app">选择应用</string>
     <string name="rule_delete_title">删除这条分流？</string>
     <string name="rule_reset_title">恢复原订阅目标？</string>

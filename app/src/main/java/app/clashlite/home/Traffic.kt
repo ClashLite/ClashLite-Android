@@ -140,22 +140,26 @@ internal fun Traffic(state: DemoState) {
     val ring = palette.surface
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            LiteTool({ history = true }, tone = Tone.Plain) {
-                Text(stringResource(R.string.traffic) + "  ›")
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                LiteTool({ history = true }, tone = Tone.Plain) {
+                    Text(stringResource(R.string.traffic))
+                    Glyph(R.drawable.ic_arrow_right_01, size = 14.dp)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            LiteSegments(
-                labels = listOf(stringResource(R.string.minutes1), stringResource(R.string.minutes5)),
-                selected = if (long) 1 else 0,
-                modifier = Modifier.width(140.dp),
-                compact = true
-            ) { long = it == 1 }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                LiteSegments(
+                    labels = listOf(stringResource(R.string.minutes1), stringResource(R.string.minutes5)),
+                    selected = if (long) 1 else 0,
+                    modifier = Modifier.widthIn(max = 156.dp),
+                    compact = true
+                ) { long = it == 1 }
+            }
         }
-        Row {
+        Row(Modifier.fillMaxWidth()) {
             listOf(true, false).forEach { download ->
                 val color = if (download) down else up
                 val value = bytesLabel((if (download) current?.down else current?.up) ?: 0L)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Caption(if (download) "↓  " + stringResource(R.string.down) else "↑  " + stringResource(R.string.up), color)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(

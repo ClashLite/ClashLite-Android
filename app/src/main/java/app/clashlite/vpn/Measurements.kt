@@ -45,3 +45,6 @@ internal class Counter(initial: Map<Long, Long> = emptyMap()) {
         return Totals(days.first(), daily.filterKeys { it in first..key }.values.sum(), days)
     }
 }
+
+internal fun notificationRates(flow: Flow) =
+    "↑ " + bytesLabel(flow.up) + "/s    ↓ " + bytesLabel(flow.down) + "/s"

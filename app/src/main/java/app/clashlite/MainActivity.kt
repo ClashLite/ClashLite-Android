@@ -8,15 +8,12 @@ import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import app.clashlite.home.Home
 import app.clashlite.demo.DemoState
@@ -136,9 +133,9 @@ private fun Workspace(demo: DemoState, active: Boolean, tileConnect: Boolean, co
                       extraCards: Int, settings: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     var settingsSearch by remember(page) { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val notices = remember { mutableStateOf<Pair<Long, String>?>(null) }
     fun say(text: String) {
-        message = System.nanoTime() to text
+        notices.value = System.nanoTime() to text
     }
     LaunchedEffect(active, demo.synced) {
         if (active && demo.synced) {
@@ -155,60 +152,58 @@ private fun Workspace(demo: DemoState, active: Boolean, tileConnect: Boolean, co
     LaunchedEffect(active, updates.automatic, updates.beta, updates.manual) {
         if (active && !appContext.packageName.endsWith(".devicecheck")) {
             val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
-            updates.monitor(version) { say(appContext.getString(R.string.release_available) + " · " + it) }
+            updates.monitor(version) { say(appContext.getString(it)) }
         }
     }
     app.clashlite.vpn.BindVpn(demo, active, page == Page.Home, ::say)
-    if (demo.startupFailure != 0 && !demo.running) StartupFailure(demo)
-    LaunchedEffect(tileConnect, active, demo.synced) {
-        if (tileConnect && active && demo.synced) {
-            consumeTile()
-            if (!demo.running && !demo.busy) {
-                if (demo.profile == null) page = Page.Profiles
-                else demo.toggleService()
+    CompositionLocalProvider(LocalNotice provides notices) {
+        if (demo.startupFailure != 0 && !demo.running) StartupFailure(demo)
+        LaunchedEffect(tileConnect, active, demo.synced) {
+            if (tileConnect && active && demo.synced) {
+                consumeTile()
+                if (!demo.running && !demo.busy) {
+                    if (demo.profile == null) page = Page.Profiles
+                    else demo.toggleService()
+                }
             }
         }
-    }
-    val tabs = rememberSaveableStateHolder()
-    BackHandler(page != Page.Home) { page = Page.Home }
-    LaunchedEffect(message) {
-        if (message != null) { delay(1800); message = null }
-    }
-    Box(Modifier.fillMaxSize().background(palette.background).safeDrawingPadding()) {
-        DockFrame(page, { page = it }) { bottom ->
-            Column(Modifier.widthIn(max = if (page in listOf(Page.Home, Page.Profiles, Page.Rules)) 1100.dp else 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.cat), null,
-                        Modifier.size(36.dp).clip(CircleShape).border(1.dp, palette.primary.copy(.20f), CircleShape))
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (page == Page.Home) "ClashLite" else stringResource(page.title),
-                        fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.3).sp, modifier = Modifier.weight(1f))
-                    if (page == Page.Settings) IconTool(
-                        if (settingsSearch) R.drawable.ic_cancel_01 else R.drawable.ic_search_01,
-                        stringResource(if (settingsSearch) R.string.cancel else R.string.pref_search)
-                    ) { settingsSearch = !settingsSearch }
-                }
-                tabs.SaveableStateProvider(page.name) {
-                    when (page) {
-                        Page.Home -> Home(demo, active, bottom, extraCards,
-                            { page = it }, ::say)
-                        Page.Nodes -> Nodes(demo, bottom, ::say) { page = Page.Profiles }
-                        Page.Profiles -> Profiles(demo, bottom, ::say)
-                        Page.Rules -> Rules(demo, bottom, ::say)
-                        Page.Settings -> Settings(demo, bottom, ::say, settings, settingsSearch, { settingsSearch = false }) { page = it }
+        val tabs = rememberSaveableStateHolder()
+        BackHandler(page != Page.Home) { page = Page.Home }
+        NoticeTimeout(notices)
+        if (updates.showRelease) updates.release?.let { release ->
+            key(release) { UpdateDialog(updates, release, ::say) }
+        }
+        Box(Modifier.fillMaxSize().background(palette.background).safeDrawingPadding()) {
+            DockFrame(page, { page = it }) { bottom ->
+                Column(Modifier.widthIn(max = if (page in listOf(Page.Home, Page.Profiles, Page.Rules)) 1100.dp else 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                    if (page != Page.Nodes) PageHeader(page) {
+                        if (page == Page.Settings) IconTool(
+                            if (settingsSearch) R.drawable.ic_cancel_01 else R.drawable.ic_search_01,
+                            stringResource(if (settingsSearch) R.string.cancel else R.string.pref_search)
+                        ) { settingsSearch = !settingsSearch }
+                    }
+                    tabs.SaveableStateProvider(page.name) {
+                        when (page) {
+                            Page.Home -> Home(demo, active, bottom, extraCards,
+                                { page = it }, ::say)
+                            Page.Nodes -> Nodes(demo, bottom, ::say) { page = Page.Profiles }
+                            Page.Profiles -> Profiles(demo, bottom, ::say)
+                            Page.Rules -> Rules(demo, bottom, ::say)
+                            Page.Settings -> Settings(demo, bottom, ::say, settings, settingsSearch, { settingsSearch = false }) { page = it }
+                        }
                     }
                 }
             }
+            NoticeOverlay()
         }
-        message?.let { Capsule(it.second, Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp)) }
-    }
-    if (shared != null) key(shared) {
-        val sources = listOf(R.string.remote, R.string.local_yaml, R.string.share_link, R.string.qr).map { stringResource(it) }
-        val saved = stringResource(R.string.saved)
-        ImportProfile(demo, sources, consumed, incoming = shared) {
-            consumed()
-            page = Page.Profiles
-            say(saved)
+        if (shared != null) key(shared) {
+            val sources = listOf(R.string.remote, R.string.local_yaml, R.string.share_link, R.string.qr).map { stringResource(it) }
+            val saved = stringResource(R.string.saved)
+            ImportProfile(demo, sources, consumed, incoming = shared) {
+                consumed()
+                page = Page.Profiles
+                say(saved)
+            }
         }
     }
 }

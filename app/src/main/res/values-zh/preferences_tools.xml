@@ -37,7 +37,7 @@
     <string name="pref_default">品牌蓝</string>
     <string name="pref_color">颜色 %1$s</string>
     <string name="pref_shortcuts">快捷设置磁贴</string>
-    <string name="pref_tile_hint">在系统快捷设置的编辑面板中添加 ClashLite。</string>
+    <string name="pref_tile_hint">下拉快捷设置，点击编辑，将 ClashLite 拖到常用区域。</string>
     <string name="pref_tile_added">磁贴已添加</string>
     <string name="pref_tile_skip">未添加磁贴</string>
     <string name="pref_add_tile">添加磁贴</string>

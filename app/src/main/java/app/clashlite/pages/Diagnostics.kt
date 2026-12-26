@@ -36,15 +36,13 @@ fun Probes(state: DemoState) {
         tab = it
     }
     val pending = tr(R.string.not_tested)
-    val timeout = tr(R.string.timeout)
+    val latencyLabel = tr(R.string.latency)
     val last = state.flows.lastOrNull()
     val data = when (tab) {
-        0 -> listOf("GitHub","YouTube","Bilibili").mapIndexed { index, site ->
-            site to (state.siteDelays?.getOrNull(index)?.let { if (it > 0) "$it ms" else timeout } ?: pending)
-        }
+        0 -> listOf("GitHub","YouTube","Bilibili").map { it to pending }
         1 -> listOf(tr(R.string.down) to (last?.let { bytesLabel(it.down) + "/s" } ?: pending),
             tr(R.string.up) to (last?.let { bytesLabel(it.up) + "/s" } ?: pending),
-            tr(R.string.latency) to (state.profile?.delay(state.round)?.let { when { it < 0 -> pending; it == 0 -> timeout; else -> "$it ms" } } ?: pending))
+            latencyLabel to pending)
         2 -> listOf(tr(R.string.vpn) to tr(if (state.running) R.string.connected else R.string.off),
             tr(R.string.connections) to state.connectionCount.takeIf { state.showConnections }?.toString().orEmpty().ifEmpty { "—" })
         else -> listOf(
@@ -76,7 +74,12 @@ fun Probes(state: DemoState) {
     data.forEachIndexed { idx, (label, result) ->
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label)
-            Text(
+            val ms = when {
+                tab == 0 -> state.siteDelays?.getOrNull(idx)
+                tab == 1 && label == latencyLabel -> state.profile?.delay(state.round)
+                else -> null
+            }
+            if (ms != null && ms >= 0) DelayLabel(ms) else Text(
                 result,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -143,8 +146,5 @@ internal fun DnsTools(state: DemoState) {
         Modifier.fillMaxWidth().clip(CircleShape),
         color = palette.primary, trackColor = palette.primaryContainer
     )
-    state.dnsResults?.let { values ->
-        if (values.isEmpty()) Caption(tr(R.string.no_results))
-        else values.forEach { Text(it) }
-    }
+    state.dnsResults?.forEach { Text(it) }
 }

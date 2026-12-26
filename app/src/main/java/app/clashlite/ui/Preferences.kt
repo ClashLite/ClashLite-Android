@@ -25,7 +25,7 @@ internal fun tabColumns(available: Int, cell: Int, count: Int): Int = when {
 }
 
 @Composable
-internal fun AdaptiveTabs(labels: List<String>, selected: Int, actionsEnabled: List<Boolean>? = null, choose: (Int) -> Unit) {
+internal fun AdaptiveTabs(labels: List<String>, selected: Int, choose: (Int) -> Unit) {
     val measure = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -36,14 +36,13 @@ internal fun AdaptiveTabs(labels: List<String>, selected: Int, actionsEnabled: L
         val columns = with(density) {
             tabColumns(constraints.maxWidth - 6.dp.roundToPx(), maxOf(48.dp.roundToPx(), widest + 15.dp.roundToPx()), labels.size)
         }
-        if (columns == 1 && actionsEnabled == null) {
+        if (columns == 1) {
             ChoiceMenu("", labels, selected, choose)
         } else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             labels.chunked(columns).forEachIndexed { row, items ->
                 val start = row * columns
                 LiteSegments(items, (selected - start).takeIf { it in items.indices } ?: -1,
-                    compact = true, onCanvas = true,
-                    actionsEnabled = actionsEnabled?.subList(start, start + items.size)) { choose(start + it) }
+                    compact = true, onCanvas = true) { choose(start + it) }
             }
         }
     }
@@ -124,6 +123,39 @@ internal fun NumericSetting(title: String, value: Int, range: IntRange, enabled:
                     if (number != null && number in range) save(number)
                     editing = false
                 }, enabled = valid && number != value) { Text(stringResource(R.string.save)) }
+            }
+        }
+    }
+}
+
+internal class ButtonAction(
+    val label: String, val icon: Int, val enabled: Boolean = true,
+    val tone: Tone = Tone.Secondary, val click: () -> Unit
+)
+
+// 独立操作按钮不维护选中项。按当前文字宽度为图标、间距和点击区域留出空间。
+@Composable
+internal fun ActionGrid(actions: List<ButtonAction>) {
+    if (actions.isEmpty()) return
+    val measure = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+    val density = LocalDensity.current
+    val widest = remember(actions.map { it.label }, measure, style) {
+        actions.maxOf { measure.measure(it.label, style, softWrap = false).size.width }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = with(density) {
+            tabColumns(constraints.maxWidth + 4.dp.roundToPx(), widest + 64.dp.roundToPx(), actions.size)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            actions.chunked(columns).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    line.forEach { action ->
+                        LiteAction(action.click, Modifier.weight(1f), enabled = action.enabled,
+                            tone = action.tone, icon = action.icon) { Text(action.label) }
+                    }
+                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

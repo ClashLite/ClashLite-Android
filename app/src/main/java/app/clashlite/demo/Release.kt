@@ -4,7 +4,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
 
-internal data class Release(val version: String, val url: String, val sha: String, val size: Long = 0)
+internal data class Release(val version: String, val url: String, val sha: String, val size: Long = 0, val notes: String = "")
 
 internal val downloadMirrors = listOf("gh-proxy.org", "hk.gh-proxy.org", "cdn.gh-proxy.org",
     "edgeone.gh-proxy.org", "v6.gh-proxy.org", "gh-proxy.com", "wget.la", "ghproxy.net", "direct")
@@ -87,7 +87,7 @@ internal fun latestRelease(beta: Boolean): Release? {
             if (file.optString("state") != "uploaded") continue
             androidAsset(row.optString("tag_name"), row.optBoolean("prerelease"), beta,
                 file.optString("browser_download_url"), file.optString("digest"), file.optLong("size", 0L))
-                ?.let { candidates.add(it) }
+                ?.let { candidates.add(it.copy(notes = row.optString("body", "").take(8192))) }
         }
     }
     return candidates.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }

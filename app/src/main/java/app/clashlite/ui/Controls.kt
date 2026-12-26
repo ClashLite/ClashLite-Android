@@ -339,7 +339,6 @@ fun LiteSegments(
     compact: Boolean = false,
     onCanvas: Boolean = false,
     icons: List<Pair<Int, Boolean>>? = null,
-    actionsEnabled: List<Boolean>? = null,
     choose: (Int) -> Unit
 ) {
     // 多行选择器中，未选中的行不绘制滑块。
@@ -361,15 +360,13 @@ fun LiteSegments(
             Spacer(Modifier.offset { IntOffset((cell.toPx() * position).toInt(), 0) }
                 .width(cell).fillMaxHeight().background(selectedFill, CircleShape))
         }
-        val group = if (actionsEnabled == null) Modifier.selectableGroup() else Modifier
-        Row(Modifier.fillMaxWidth().then(group).height(IntrinsicSize.Min)) {
+        Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min)) {
             labels.forEachIndexed { index, text ->
                 val active = selected == index
-                val clickable = enabled && actionsEnabled?.get(index) != false
-                val interaction = if (actionsEnabled == null) {
-                    Modifier.selectable(active, enabled = enabled, role = Role.Tab) { if (!active) choose(index) }
-                } else Modifier.clickable(enabled = clickable, role = Role.Button) { choose(index) }
-                val ink by animateColorAsState(if (!clickable) palette.onSurfaceVariant.copy(.48f)
+                val interaction = Modifier.selectable(active, enabled = enabled, role = Role.Tab) {
+                    if (!active) choose(index)
+                }
+                val ink by animateColorAsState(if (!enabled) palette.onSurfaceVariant.copy(.48f)
                     else if (active) selectedInk else palette.onSurfaceVariant,
                     tween(145), label = "segment-ink")
                 val iconSpec = icons?.getOrNull(index)
@@ -443,5 +440,13 @@ fun ScrollableSegments(
                 choose = choose
             )
         }
+    }
+}
+
+@Composable
+internal fun NetworkTag(label: String) {
+    Surface(shape = RoundedCornerShape(6.dp), color = palette.primaryContainer, contentColor = palette.onPrimaryContainer) {
+        Text(label, Modifier.padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp,
+            lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }

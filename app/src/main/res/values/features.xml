@@ -225,7 +225,7 @@
     <string name="probe_failed">Request failed. Check the node and try again.</string>
     <string name="no_profiles">No profiles yet</string>
     <string name="no_traffic">No traffic data yet</string>
-    <string name="no_exit">Could not retrieve the exit IP. Tap refresh to retry.</string>
+    <string name="no_exit">Could not retrieve IP. Try again.</string>
     <string name="policy_error">Unsupported rule or target. Check the rules or select a built-in preset.</string>
     <string name="original_scope">Follow the current subscription rules.</string>
     <string name="preset_scope">Uses verified rule tables and bundled Geo data.</string>
@@ -265,7 +265,7 @@
     <string name="geo_ready">Geo data verified.</string>
     <string name="geo_fail">Could not prepare bundled Geo data. Check available storage.</string>
     <string name="geo_info">Bundled with the app. Prepared offline when needed.</string>
-    <string name="no_android">No compatible Android ARM64 release on this channel.</string>
+    <string name="no_android">No release available on this channel.</string>
     <string name="up_to_date">Up to date.</string>
     <string name="release_available">Update available</string>
     <string name="release_error">Could not check or open the update. Try again later.</string>
@@ -325,7 +325,7 @@
     <string name="profile_update_action">Update all</string>
     <string name="profile_merge_action">Merge</string>
     <string name="profile_share_action">Share QR</string>
-    <string name="tile_explain">Tap the tile in Quick Settings to connect or disconnect ClashLite. Android will ask you to confirm.</string>
+    <string name="tile_explain">Tap the tile to connect or disconnect the VPN. Confirm the addition in the Android dialog.</string>
     <string name="tile_preview">Tile preview</string>
     <string name="network_source">Public IP · ipquery.io</string>
     <string name="current_link">Current network</string>
@@ -346,4 +346,27 @@
     <string name="app_download_failed">Download failed. Try a different mirror.</string>
     <string name="app_saved">Verified APK saved.</string>
     <string name="app_save_failed">Could not save the APK.</string>
+    <string name="app_notes">Release notes</string>
+    <string name="app_later">Later</string>
+    <string name="app_install">Install update</string>
+    <string name="app_verified">APK verified with SHA-256</string>
+    <string name="app_allow_install">Allow installs from ClashLite, then return and tap Install update again.</string>
+    <string name="app_install_error">Cannot open the installer</string>
+    <string name="tile_exists">Tile already added</string>
+    <string name="debug_tools">Debug tools</string>
+    <string name="debug_preview">Preview only</string>
+    <string name="debug_scope">Simulated UI only. No downloads, installations or VPN changes.</string>
+    <string name="debug_download">Download progress</string>
+    <string name="debug_install">Installation prompt</string>
+    <string name="debug_done">Preview finished. No changes made.</string>
+    <string name="debug_show">Preview</string>
+    <string name="debug_mismatch">Checksum error</string>
+    <string name="debug_notes">• Improved latency tests and colors.\n• Refined the traffic chart and tile preview.</string>
+    <string name="install_next">Android will open the installer. You may need to allow app installs the first time.</string>
+    <string name="debug_password">Debug password</string>
+    <string name="debug_wrong">Incorrect password</string>
+    <string name="debug_wait">Try again in %1$d s</string>
+    <string name="app_verifying">Verifying SHA-256…</string>
+    <string name="app_estimating">Estimating time remaining…</string>
+    <string name="app_eta">Time left %1$d:%2$02d</string>
 </resources>
