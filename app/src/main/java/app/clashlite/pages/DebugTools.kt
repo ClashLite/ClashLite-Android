@@ -42,7 +42,7 @@ private fun DebugTools(say: (String) -> Unit, close: () -> Unit) {
     val exit = { page = null }
     val finished = tr(R.string.debug_done)
     val message = tr(R.string.debug_preview)
-    ToolDialog(tr(R.string.debug_tools), close) {
+    ToolDialog(tr(R.string.debug_tools), close, secure = true) {
         Caption(tr(R.string.debug_scope))
         SectionTitle(R.drawable.ic_refresh, tr(R.string.about_section_updates))
         PrefLink(tr(R.string.app_notes)) { page = Preview.Notes }

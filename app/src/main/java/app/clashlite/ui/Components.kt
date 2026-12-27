@@ -346,9 +346,10 @@ fun Capsule(message: String, modifier: Modifier) {
 
 // 诊断列表提供独立的滚动空间，标题和关闭入口始终可见。
 @Composable
-internal fun ToolDialog(title: String,close: () -> Unit,content: @Composable ColumnScope.() -> Unit) {
+internal fun ToolDialog(title: String,close: () -> Unit, secure: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Dialog(close,properties = DialogProperties(usePlatformDefaultWidth = false,
-        securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+        securePolicy = if (secure) androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+            else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
         NoticeOverlay(modal = true)
         Surface(Modifier.padding(12.dp).widthIn(max = 800.dp).fillMaxWidth().fillMaxHeight(.94f)
             .semantics { paneTitle = title },shape = panelShape,

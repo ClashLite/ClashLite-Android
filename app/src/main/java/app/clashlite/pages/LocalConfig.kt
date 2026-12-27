@@ -117,6 +117,7 @@ internal fun LocalConfig(state: DemoState, profile: Profile, close: () -> Unit, 
                                     profile.refreshed(data, System.currentTimeMillis())
                                 }.getOrNull()
                             }
+                            if (next == null) state.log(R.string.yaml_invalid, false)
                             state.warn(if (next == null) R.string.yaml_invalid else R.string.check_pass)
                             preview = next
                             busy = false

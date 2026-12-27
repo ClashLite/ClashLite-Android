@@ -14,12 +14,14 @@
     <string name="flow_closed">Close request completed</string>
     <string name="flow_limit">Showing the first %1$d of %2$d connections. Filters apply to this sample.</string>
     <string name="log_export">Export filtered</string>
+    <string name="log_diagnostic_export">Export diagnostic report</string>
     <string name="log_export_failed">Could not save log</string>
     <string name="log_copy">Copy</string>
     <string name="log_copy_failed">Could not copy event</string>
     <string name="log_oldest">Oldest first</string>
     <string name="log_newest">Newest first</string>
     <string name="log_privacy">Up to 500 events per source. Only timestamps, levels and event categories are retained.</string>
+    <string name="log_diagnostic_privacy">The report excludes subscription URLs, node names, IP addresses and raw exception text.</string>
     <string name="log_clear_confirm">Clear this log source?</string>
     <string name="log_cleared">Log cleared</string>
     <string name="pref_general">General</string>
@@ -79,4 +81,10 @@
     <string name="pref_startup">Startup &amp; system</string>
     <string name="pref_reset">Reset</string>
     <string name="pref_probe_section">Latency test</string>
+    <string name="pref_file_access">File access</string>
+    <string name="pref_file_access_open">Open system settings</string>
+    <string name="pref_file_access_enabled">All files access enabled</string>
+    <string name="pref_file_access_all">All files access permission</string>
+    <string name="pref_file_access_system">System file picker (recommended)</string>
+    <string name="pref_file_access_failed">Could not open file access settings</string>
 </resources>

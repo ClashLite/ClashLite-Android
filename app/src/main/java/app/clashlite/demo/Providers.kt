@@ -19,14 +19,15 @@ private class ProviderReader(val origin: URI?, val allowed: Set<String>,
 
     fun read(item: Map<*, *>, key: String): List<*> {
         if (item["type"] == "inline") return item["payload"] as List<*>
-        require(item["type"] == "http" && origin != null && ++requests <= 8 && remaining > 0)
+        require(item["type"] == "http" && ++requests <= 8 && remaining > 0)
         val url = item["url"] as String
         require(url.length in 1..8192 && '\\' !in url)
         val uri = URI(url)
         fun port(u: URI) = if (u.port == -1) 443 else u.port
         require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
             port(uri) in 1..65535 && uri.rawUserInfo == null && uri.rawFragment == null)
-        if (!uri.host.equals(origin.host, true) || port(uri) != port(origin)) {
+        val sameOrigin = origin?.let { uri.host.equals(it.host, true) && port(uri) == port(it) } == true
+        if (!sameOrigin) {
             require(uri.host.length <= 253 && uri.host.matches(Regex("[A-Za-z0-9.-]+")))
             val site = "https://" + uri.host.lowercase() + ":" + port(uri)
             if (site !in allowed) throw ProviderConsent(site)

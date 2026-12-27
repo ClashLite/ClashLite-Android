@@ -3,6 +3,7 @@ package app.clashlite.vpn
 import android.app.*
 import android.content.*
 import android.os.*
+import android.net.Uri
 import android.net.VpnService
 import android.util.Log
 import app.clashlite.demo.*
@@ -41,6 +42,14 @@ class TestHost : Activity(), ServiceConnection {
                         val req=reader.readLine() ?: return@use
                         while(!reader.readLine().isNullOrEmpty()) {}
                         if(req.startsWith("CONNECT ")) {
+                            // 真实应用的 HTTPS 只需要确认 CONNECT 已经到达指定出口。
+                            // 不读取后续 TLS 字节，避免把二进制内容当作 HTTP 行等待。
+                            if (intent.hasExtra("realAppPackage")) {
+                                hits[i].incrementAndGet()
+                                log("proxy " + i + " " + req.substringBefore(" "))
+                                it.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray())
+                                return@use
+                            }
                             it.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray())
                             val request = reader.readLine() ?: return@use
                             check(request.startsWith("GET ") || request.startsWith("HEAD "))
@@ -101,6 +110,53 @@ class TestHost : Activity(), ServiceConnection {
             }
         }
     }
+
+    /**
+     * 真机专用的真实应用包名验证。目标应用只访问本机保留地址，两个合成 HTTP
+     * 出口分别对应未命中和命中节点，避免把公网流量或用户数据带入测试。
+     */
+    private fun runRealAppRouteCheck(target: String) {
+        scope.launch {
+            try {
+                // 先用 STATUS 建立服务端 peer，随后 CONNECT 的启动结果才能回传。
+                rpc(STATUS)
+                require(target.matches(Regex("[A-Za-z0-9_.]{1,200}")))
+                val raw = "proxies:\n" + listeners.mapIndexed { i, s ->
+                    "  - {name: Lab$i, type: http, server: 127.0.0.1, port: ${s.localPort}}"
+                }.joinToString("\n") + "\nrules:\n  - MATCH,REJECT"
+                val imported = requireNotNull(resolveImport(raw, 1))
+                profile = Profile(9, "RealApp", 1, inventory = listOf(0, 1),
+                    routes = mapOf("app:$target" to 1),
+                    subscription = Subscription(imported.entries, sealedNodes = imported.sealedNodes))
+                DemoState(getSharedPreferences("real_app_check", MODE_PRIVATE)).save(profile)
+                // 连接时选择第二个合成节点，应用规则若命中应只增加出口 1。
+                rpc(CONNECT, 1)
+                delay(1200)
+                withContext(Dispatchers.Main) {
+                    val view = Intent(Intent.ACTION_VIEW, Uri.parse("http://192.0.2.1:8080/clashlite-real"))
+                        .setPackage(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val launch = packageManager.getLaunchIntentForPackage(target)
+                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(if (packageManager.resolveActivity(view, 0) != null) view
+                        else requireNotNull(launch) { "no launch activity" })
+                }
+                repeat(16) {
+                    if (hits[1].get() > 0) return@repeat
+                    delay(500)
+                }
+                log("real app package=$target hits=${hits.joinToString()}")
+                check(hits[1].get() > 0 && hits[0].get() == 0)
+                rpc(STOP)
+                log("PASS real app route")
+            } catch (e: Throwable) {
+                log("FAIL real app route " + e.javaClass.simpleName + " " +
+                    (e.message ?: ""))
+                runCatching { rpc(STOP) }
+            } finally {
+                runOnUiThread { finish() }
+            }
+        }
+    }
     fun bind(){ check(bindService(Intent(this,TunnelService::class.java).setAction(CONTROL),this,BIND_AUTO_CREATE)) }
     override fun onActivityResult(code:Int,result:Int,intent:Intent?) {
         super.onActivityResult(code,result,intent)
@@ -131,6 +187,7 @@ class TestHost : Activity(), ServiceConnection {
             data.putInt("size",2)
             data.putIntArray("indices", intArrayOf(0,1))
             data.putInt("mode",0)
+            intent.getStringExtra("realAppPackage")?.let { data.putString("allowedPackage", it) }
         }
         if(action==CONNECT) startForegroundService(Intent(this,TunnelService::class.java).setAction(START_PROFILE).putExtras(data))
         else service.send(Message.obtain(null,action).apply {replyTo=inbox; this.data=data})
@@ -164,6 +221,10 @@ class TestHost : Activity(), ServiceConnection {
     override fun onServiceConnected(n:ComponentName,b:IBinder) {
         service=Messenger(b)
         if (resuming) { rebound.complete(Unit); return }
+        intent.getStringExtra("realAppPackage")?.let {
+            runRealAppRouteCheck(it)
+            return
+        }
         scope.launch {
             try {
                 if (restore) {

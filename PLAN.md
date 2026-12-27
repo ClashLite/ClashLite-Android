@@ -298,4 +298,36 @@
 - [ ] 真机确认深浅色、大字体、旋转、节点切换和返回完整首页。
 - [x] 移除电源刻度，复用地区点阵图与出口查询。直接显示原始风险分，内联节点列表将当前节点置顶并完整显示首项名称。
 - [x] 0.1.2 将极简首页的刷新按钮移至 IP 可见性按钮左侧。
+
+## 诊断日志
+- [x] 日志保留最近 500 条脱敏事件，跨应用重启恢复。
+- [x] 日志页新增诊断报告导出，保留日志页原有筛选导出。
+- [x] 日志查看弹窗允许截图，敏感配置和连接内容仍受保护。
+- [x] 增加本地导入与分流回归矩阵，覆盖 105 项 Debug 单元测试。
 - [x] 0.1.2 执行 assembleDebug、assembleRelease、testDebugUnitTest 和 testReleaseUnitTest，两个构建各通过 98 项测试。ARM64 正式包已核对签名、对齐和基线文件。
+
+## 文件来源与安全访问
+- [x] 对照 MatTrace `ExcelSources.kt`、`DataPage.kt` 和 `BoardFiles.kt`，新增 ClashLite 文件来源选择器。
+- [x] 本地 YAML 与订阅加密归档恢复支持小米文件管理、手机存储、下载和已挂载可移动卷，统一通过系统 `ACTION_OPEN_DOCUMENT` 读取内容 URI。
+- [x] 设置 → 数据增加文件访问行。Android 11+ 可由用户显式打开 `MANAGE_EXTERNAL_STORAGE` 系统页，默认导入仍使用系统选择器，避免后台扫描整部存储。
+- [x] Java 21 下执行 `:app:assembleDebug :app:testDebugUnitTest`，构建通过。Debug 单测 105 项，失败 0、错误 0、跳过 0。ADB 覆盖安装到 M261DB，并验证来源弹窗及系统文件管理的安全访问提示。
+
+## 订阅与分流测试审计 · 2026-12-27
+- [x] Debug JVM 单测 105 项通过。覆盖本地 Clash YAML、重复节点和不支持协议拒绝、Base64 节点列表、单条分享链接、内嵌与 HTTPS `proxy-providers`、内嵌与 HTTPS `rule-providers`、HTTPS 状态码/大小/HTML 校验、YAML 合并映射、规则边界、节点重排、应用包名条件、网站条件及国内/海外两套内置规则方向。
+- [x] 已有 M261DB 合成 VPN 日志覆盖节点测速、切换、应用包名命中、未匹配应用回落到 IP-CIDR、逻辑规则选择器、DNS 清除、连接关闭、通知控制、启动恢复和负载均衡。测试只使用保留地址与本机合成节点。
+- [x] M261DB UI 已验证本地 YAML 文件选择、配置检查、应用分流编辑器和智能分流设置面板。
+- [ ] 尚未把所有节点协议逐一做真机连通性测试，也没有使用真实订阅或真实用户数据。二维码识别和本地 YAML 曾做过 UI 验证，但系统分享接收仍不是完整端到端测试。
+- [x] `TestHost` 最新代码新增的 Concord 实际智能分流、国内/海外切换和负载均衡分支已于 2026-12-27 在 M261DB 通过 `approvedDeviceTunnel=true` 重跑。日志包含 `smart overrides active in Concord OK`、`overseas preserves original selector and live switch OK`、两种负载均衡循环以及 `PASS hits=10, 11`。测试包使用合成回环节点，结束后已停止测试 VPN。
+- [x] 2026-12-27 在 M261DB 通过系统 `ACTION_SEND` 接收用户提供的远程订阅链接，HTTPS 检查、解析和保存均成功，订阅卡显示 61 个节点，手动二次更新后仍保持 61 个节点并刷新时间。
+- [x] 2026-12-27 将包含 `ss`、`ssr`、`trojan`、`vmess`、`vless`、`socks5`、`http`、`hysteria`、`hysteria2`、`tuic`、`wireguard`、`anytls`、`snell`、`mieru`、`naive` 的本地 YAML 通过系统文件选择器导入，应用自身配置检查识别为 15 个节点并保存。该项验证协议字段和导入链路，未宣称这些合成保留地址具备真实公网连通性。
+- [x] 2026-12-27 在规则页选择设备实际安装的 `com.openai.chatgpt`，保存为“代理”应用分流，列表显示“已设置 / ChatGPT / com.openai.chatgpt / 代理”。这验证了真实包名发现、编辑和持久化，未伪造该应用真实流量命中结果。
+- [x] 2026-12-27 使用 M261DB 的真实 `com.android.browser` 做 UID 级流量验证。测试宿主临时把该包加入 VPN 允许列表，规则将它指向第二个合成出口，浏览器访问 `http://192.0.2.1:8080/clashlite-real` 后日志记录 `proxy 1 CONNECT`、`hits=0, 1` 和 `PASS real app route`。测试结束强制停止测试包，VPN 进程已清理。
+- [x] 同一套 UID 级测试随后使用设备上的国产夸克浏览器 `com.quark.browser` 重跑。首次启动经系统安全确认后再次执行，日志同样记录 `proxy 1 CONNECT`、`hits=0, 1` 和 `PASS real app route`。这次测试结束后再次确认 `app.clashlite.devicecheck:vpn` 不存在。
+- [x] 2026-12-27 进一步验证设备真实小红书包名 `com.xingin.xhs`。小红书没有普通网页 VIEW 入口，因此测试宿主启动其主 Activity，捕获 25 次 HTTPS `CONNECT`，全部来自出口 1，日志为 `hits=0, 25` 和 `PASS real app route`。小红书与测试宿主均已停止，VPN 进程不存在。
+- [x] 系统分享文本链接和 YAML 文件入口均能唤起导入面板。文本链接已完成检查和导入，文件分享会先显示“读取分享的配置文件”并要求用户明确读取，避免后台读取外部文件。
+- [x] 本轮结束后确认 `app.clashlite.debug:vpn` 不存在，设备未留下 ClashLite VPN 进程。JVM 单测再次执行成功，失败、错误、跳过均为 0。
+
+## 0.1.3 正式包
+- [x] 远程 `origin/main` 已同步到 0.1.2 基线，未发现待合并提交。递增到 versionCode 6、版本名 0.1.3。
+- [x] Debug、Release、R8、资源压缩、Debug/Release JVM 单测均通过。Release 未签名中间包已用外部正式 `release.p12` 签名，别名 `clashlite`，证书 SHA-256 为 `FBE9E1E7CFF1F091AE1A73A02F5EC15FACDFBD474040C6DDDA58DE7E64502AC1`。
+- [x] 签名包 `work/ClashLite-0.1.3-android-arm64-v8a.apk` 仅含 `arm64-v8a`，大小 26105421 字节，SHA-256 为 `BC4B218596F38F6B83571C4343E0CD3D4D18545EE23C6C5E6692B9C8EA112A0E`。APK、密钥和脚本均被 Git 忽略。

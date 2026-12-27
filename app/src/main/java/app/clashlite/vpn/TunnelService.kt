@@ -303,7 +303,12 @@ class TunnelService : VpnService() {
                     stage = R.string.start_interface
                     val builder = Builder().setSession("ClashLite").setMtu(1500)
                         .addAddress("172.19.0.1", 30).addRoute("0.0.0.0", 0).addDnsServer("172.19.0.2")
-                    if (packageName.endsWith(".devicecheck")) builder.addAllowedApplication(packageName)
+                    if (packageName.endsWith(".devicecheck")) {
+                        builder.addAllowedApplication(packageName)
+                        data.getString("allowedPackage")?.takeIf { it.isNotBlank() }?.let {
+                            builder.addAllowedApplication(it)
+                        }
+                    }
                     else builder.addDisallowedApplication(packageName)
                     if (options.ipv6) builder.addAddress("fdfe:dcba:9876::1",126).addRoute("::",0)
                     if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)

@@ -61,6 +61,18 @@ class ProviderTest {
         assertEquals(3, (yamlRoot(doc)["rules"] as List<*>).size)
     }
 
+    @Test fun localYamlCanLoadAnAuthorizedRemoteProvider() {
+        val doc = snapshot(remote, null, setOf("https://lab.invalid:443")) { uri, _ ->
+            when (uri.path) {
+                "/nodes" -> "proxies: [{name: Lab, type: http}]"
+                "/set" -> "+.test.invalid"
+                else -> "payload: ['DOMAIN,lab.invalid']"
+            }
+        }
+        assertEquals("Lab", parseDocument(doc)!!.entries.single().name)
+        assertFalse(doc.contains("https://") || doc.contains("path:"))
+    }
+
     @Test fun blockedSourcesNeverMakeRequests() {
         for (url in listOf("http://lab.invalid", "https://lab.invalid:8443", "https://lab.invalid.other",
             "https://user@lab.invalid", "https://lab.invalid/#f", "file:///bad")) {

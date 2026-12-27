@@ -14,12 +14,14 @@
     <string name="flow_closed">已执行关闭请求</string>
     <string name="flow_limit">仅显示 %2$d 条连接中的前 %1$d 条，筛选范围为当前样本。</string>
     <string name="log_export">导出筛选结果</string>
+    <string name="log_diagnostic_export">导出诊断报告</string>
     <string name="log_export_failed">日志导出失败</string>
     <string name="log_copy">复制</string>
     <string name="log_copy_failed">复制日志失败</string>
     <string name="log_oldest">最早在前</string>
     <string name="log_newest">最新在前</string>
     <string name="log_privacy">每个来源最多保留 500 条，仅记录时间、级别和事件类别。</string>
+    <string name="log_diagnostic_privacy">诊断报告不包含订阅链接、节点名、IP 地址或原始异常文本。</string>
     <string name="log_clear_confirm">清空当前来源的日志？</string>
     <string name="log_cleared">已清空日志</string>
     <string name="pref_general">常规</string>
@@ -79,4 +81,10 @@
     <string name="pref_startup">启动与系统</string>
     <string name="pref_reset">重置</string>
     <string name="pref_probe_section">延迟测试</string>
+    <string name="pref_file_access">文件访问</string>
+    <string name="pref_file_access_open">打开系统设置</string>
+    <string name="pref_file_access_enabled">已开启全部文件访问</string>
+    <string name="pref_file_access_all">全部文件访问权限</string>
+    <string name="pref_file_access_system">系统文件选择器（推荐）</string>
+    <string name="pref_file_access_failed">无法打开文件访问设置</string>
 </resources>

@@ -141,6 +141,11 @@
     <string name="import_notice">HTTPS checks access the network. Profiles and links are encrypted at rest.</string>
     <string name="choose_file">Choose YAML file</string>
     <string name="choose_image">Choose QR image</string>
+    <string name="file_source_title">Choose file source</string>
+    <string name="file_source_xiaomi">Xiaomi File Manager</string>
+    <string name="file_source_phone">Phone storage</string>
+    <string name="file_source_download">Downloads</string>
+    <string name="file_source_note">The system file picker grants access only to the file you choose. The import is copied into app-private storage.</string>
     <string name="scan">Scan with camera</string>
     <string name="source_text">Profile URL or link</string>
     <string name="input_yaml">YAML content</string>
@@ -260,7 +265,7 @@
     <string name="periodic_test">Test periodically while connected</string>
     <string name="probe_selection">After testing, select the fastest, first reachable, or next reachable node according to the strategy.</string>
     <string name="chain_unsupported">No valid chain is available.</string>
-    <string name="provider_invalid">Check provider sources, formats and duplicate node names. Local files support inline providers only.</string>
+    <string name="provider_invalid">Provider loading failed. Check sources, formats, duplicate node names or remote-source permission.</string>
     <string name="geo_install">Verify and repair</string>
     <string name="geo_ready">Geo data verified.</string>
     <string name="geo_fail">Could not prepare bundled Geo data. Check available storage.</string>

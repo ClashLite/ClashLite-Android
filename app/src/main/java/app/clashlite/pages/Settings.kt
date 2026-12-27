@@ -20,6 +20,12 @@ import app.clashlite.demo.*
 import app.clashlite.ui.*
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.clashlite.vpn.geoReady
 import app.clashlite.vpn.installGeo
 import app.clashlite.vpn.syncRules
@@ -33,6 +39,21 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
              appearance: @Composable () -> Unit, search: Boolean, closeSearch: () -> Unit, go: (Page) -> Unit) {
     var tool by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var diagnosticText by remember { mutableStateOf<String?>(null) }
+    val diagnosticExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val text = diagnosticText
+        diagnosticText = null
+        if (uri != null && text != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt"))
+                        .bufferedWriter().use { it.write(text) }
+                }.isSuccess
+            }
+            say(context.getString(if (ok) R.string.saved else R.string.log_export_failed))
+        }
+    }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
@@ -43,7 +64,7 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
         listOf(R.string.pref_general,R.string.vpn_settings,R.string.vpn_notifications,R.string.pref_shortcuts),
         listOf(R.string.pref_network,R.string.pref_port,R.string.pref_sniff,R.string.pref_ipv6),
         listOf(R.string.pref_security,R.string.custom_dns,R.string.dns_query,R.string.dns_clear),
-        listOf(R.string.pref_data,R.string.profiles,R.string.history,R.string.rules,R.string.rule_check,R.string.geo_install,R.string.pref_backup,R.string.restore),
+        listOf(R.string.pref_data,R.string.profiles,R.string.history,R.string.rules,R.string.rule_check,R.string.geo_install,R.string.pref_backup,R.string.restore,R.string.pref_file_access),
         listOf(R.string.pref_advanced,R.string.tools,R.string.connections,R.string.logs,R.string.tests,R.string.pref_probe,R.string.pref_timeout,R.string.pref_config,R.string.restore_defaults),
         listOf(R.string.pref_about,R.string.version,R.string.licenses,R.string.check_updates,R.string.about_app,
             R.string.about_section_info,R.string.about_section_links,R.string.about_license,
@@ -105,11 +126,17 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
                             if (state.profile != null) PrefLink(tr(R.string.history)) { tool = R.string.history }
                             PrefLink(tr(R.string.pref_backup)) { tool = R.string.pref_backup }
                             PrefLink(tr(R.string.rules)) { go(Page.Rules) }
+                            SettingDivider()
+                            FileAccessSetting(context, say)
                         }
                         Spacer(Modifier.height(12.dp))
                         RuleData(state,say)
                     }
-                    5 -> AdvancedSections(state) { tool = it }
+                    5 -> AdvancedSections(state, { tool = it }) {
+                        diagnosticText = diagnosticReport(context, state)
+                        runCatching { diagnosticExport.launch("ClashLite-diagnostic.txt") }
+                            .onFailure { diagnosticText = null; say(context.getString(R.string.log_export_failed)) }
+                    }
                     6 -> AboutTab(version, state.appUpdates, say)
                 }
             }
@@ -119,9 +146,8 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
     when (tool) {
         0 -> Unit
         R.string.pref_backup -> ProfileArchive(state,say,close)
-        R.string.connections, R.string.logs -> ToolDialog(tr(tool),close) {
-            if (tool == R.string.logs) Logs(state,say) else Connections(state,say)
-        }
+        R.string.connections -> ToolDialog(tr(tool),close,secure = true) { Connections(state,say) }
+        R.string.logs -> ToolDialog(tr(tool),close) { Logs(state,say) }
         R.string.pref_config -> LiteDialog(tr(tool),close,secure = true) {
             val profile = state.profile
             if (profile == null) EmptyHint(tr(R.string.no_profiles))
@@ -320,7 +346,7 @@ private fun NetworkControls(state: DemoState) {
 }
 
 @Composable
-private fun AdvancedSections(state: DemoState, openTool: (Int) -> Unit) {
+private fun AdvancedSections(state: DemoState, openTool: (Int) -> Unit, exportDiagnostic: () -> Unit) {
     val current = state.options
     var reset by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -345,6 +371,7 @@ private fun AdvancedSections(state: DemoState, openTool: (Int) -> Unit) {
             listOf(R.string.connections, R.string.logs, R.string.tests).forEach { id ->
                 PrefLink(tr(id)) { openTool(id) }
             }
+            PrefLink(tr(R.string.log_diagnostic_export), exportDiagnostic)
         }
         Panel {
             SettingAction(tr(R.string.pref_reset), tr(R.string.restore_defaults),
@@ -361,6 +388,38 @@ private fun AdvancedSections(state: DemoState, openTool: (Int) -> Unit) {
                 Text(tr(R.string.confirm))
             }
         }
+    }
+}
+
+@Composable
+private fun FileAccessSetting(context: android.content.Context, say: (String) -> Unit) {
+    fun hasAllFilesAccess(): Boolean = android.os.Build.VERSION.SDK_INT < 30 ||
+        runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(false)
+    var allFiles by remember { mutableStateOf(hasAllFilesAccess()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allFiles = hasAllFilesAccess()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    SettingAction(
+        tr(R.string.pref_file_access),
+        tr(if (allFiles) R.string.pref_file_access_enabled else R.string.pref_file_access_open),
+        tr(if (allFiles) R.string.pref_file_access_all else R.string.pref_file_access_system),
+        icon = R.drawable.ic_backup
+    ) {
+        if (android.os.Build.VERSION.SDK_INT < 30) {
+            say(context.getString(R.string.pref_file_access_enabled))
+            return@SettingAction
+        }
+        runCatching {
+            context.startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                android.net.Uri.parse("package:${context.packageName}")
+            ))
+        }.onFailure { say(context.getString(R.string.pref_file_access_failed)) }
     }
 }
 

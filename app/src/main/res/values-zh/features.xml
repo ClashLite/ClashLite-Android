@@ -141,6 +141,11 @@
     <string name="import_notice">HTTPS 地址会联网检查。配置和链接加密保存。</string>
     <string name="choose_file">选择 YAML 文件</string>
     <string name="choose_image">选择二维码图片</string>
+    <string name="file_source_title">选择文件来源</string>
+    <string name="file_source_xiaomi">小米文件管理</string>
+    <string name="file_source_phone">手机存储</string>
+    <string name="file_source_download">下载</string>
+    <string name="file_source_note">使用系统文件选择器，只授予本次选择的文件访问权。导入后会复制到应用私有空间。</string>
     <string name="scan">拍照识码</string>
     <string name="source_text">订阅或分享链接</string>
     <string name="input_yaml">YAML 内容</string>
@@ -260,7 +265,7 @@
     <string name="periodic_test">连接期间定时测速</string>
     <string name="probe_selection">测速后按策略选择最快、首个可用或下一个可用节点。</string>
     <string name="chain_unsupported">链路配置不可用</string>
-    <string name="provider_invalid">节点源或规则集加载失败，请检查来源、格式和重复节点名。本地配置仅支持内嵌内容。</string>
+    <string name="provider_invalid">节点源或规则集加载失败，请检查来源、格式、重复节点名或远程来源授权。</string>
     <string name="geo_install">校验并修复</string>
     <string name="geo_ready">Geo 数据已校验。</string>
     <string name="geo_fail">内置 Geo 数据解包或校验失败，请检查可用空间。</string>

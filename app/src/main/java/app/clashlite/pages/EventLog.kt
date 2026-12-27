@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.os.Build
 
 private val levels = listOf("DEBUG","INFO","WARN","ERROR")
 private data class LogLine(val event: DemoState.LogEvent, val text: String)
@@ -44,6 +45,43 @@ private fun runs(rows: List<LogLine>): List<List<LogLine>> {
     return groups
 }
 
+internal fun diagnosticReport(context: android.content.Context, state: DemoState): String {
+    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+        .getOrNull() ?: "unknown"
+    val locale = context.resources.configuration.locales[0]?.toLanguageTag().orEmpty().ifBlank { "unknown" }
+    val mode = listOf(R.string.rule, R.string.global, R.string.direct).getOrNull(state.mode)
+        ?.let { runCatching { context.getString(it) }.getOrNull() } ?: "unknown"
+    val clock = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
+    val output = StringBuilder()
+    output.appendLine("ClashLite diagnostic report")
+    output.appendLine("generated_at=${clock.format(Date())}")
+    output.appendLine("app_version=$version")
+    output.appendLine("android_release=${Build.VERSION.RELEASE}")
+    output.appendLine("android_sdk=${Build.VERSION.SDK_INT}")
+    output.appendLine("abi=${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}")
+    output.appendLine("locale=$locale")
+    output.appendLine("vpn_running=${state.running}")
+    output.appendLine("state_busy=${state.busy}")
+    output.appendLine("state_synced=${state.synced}")
+    output.appendLine("route_mode=$mode")
+    output.appendLine("profiles=${state.profiles.size}")
+    output.appendLine("active_profile=${state.profile != null}")
+    output.appendLine("app_events=${state.events.size}")
+    output.appendLine("core_events=${state.coreEvents.size}")
+    output.appendLine("privacy=No subscription URLs, node names, IP addresses or raw exception text are included.")
+    fun appendEvents(name: String, rows: List<DemoState.LogEvent>) {
+        output.appendLine("[$name]")
+        rows.asReversed().forEach { row ->
+            val label = runCatching { context.getString(row.label) }.getOrDefault("event_${row.label}")
+            val level = levels.getOrNull(row.level) ?: "UNKNOWN"
+            output.append(clock.format(Date(row.time))).append(' ').append(level).append(' ').appendLine(label)
+        }
+    }
+    appendEvents("application", state.events)
+    appendEvents("core", state.coreEvents)
+    return output.toString()
+}
+
 @Composable
 internal fun Logs(state: DemoState, say: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
@@ -54,6 +92,7 @@ internal fun Logs(state: DemoState, say: (String) -> Unit) {
     var expanded by remember(source,level,query,oldest) { mutableStateOf<Long?>(null) }
     var clear by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf<String?>(null) }
+    var exportName by remember { mutableStateOf("ClashLite-logs.txt") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -95,12 +134,20 @@ internal fun Logs(state: DemoState, say: (String) -> Unit) {
         LiteTool({ oldest = !oldest }) { Text(tr(if (oldest) R.string.log_oldest else R.string.log_newest)) }
         LiteTool({
             export = visible.joinToString("\n") { it.text }
-            runCatching { exportFile.launch("ClashLite-" + (if (source == 0) "app" else "core") + ".txt") }
+            exportName = "ClashLite-" + (if (source == 0) "app" else "core") + ".txt"
+            runCatching { exportFile.launch(exportName) }
                 .onFailure { export = null; say(context.getString(R.string.log_export_failed)) }
         },enabled = visible.isNotEmpty() && export == null) { Text(tr(R.string.log_export)) }
+        LiteTool({
+            export = diagnosticReport(context, state)
+            exportName = "ClashLite-diagnostic.txt"
+            runCatching { exportFile.launch(exportName) }
+                .onFailure { export = null; say(context.getString(R.string.log_export_failed)) }
+        }, enabled = export == null) { Text(tr(R.string.log_diagnostic_export)) }
         LiteTool({ clear = true },enabled = entries.isNotEmpty(),tone = Tone.Danger) { Text(tr(R.string.clear)) }
     }
     Caption(tr(R.string.log_privacy))
+    Caption(tr(R.string.log_diagnostic_privacy))
     if (visible.isEmpty()) EmptyHint(tr(if (source == 1 && !state.running) R.string.connect_first else R.string.empty))
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
         grouped.forEach { group ->
@@ -144,7 +191,7 @@ internal fun Logs(state: DemoState, say: (String) -> Unit) {
         DialogFooter(divided = true) {
             LiteTool({ clear = false }) { Text(tr(R.string.cancel)) }
             LiteAction({
-                entries.clear()
+                state.clearLogs(source == 1)
                 if (paused != null) paused = emptyList()
                 clear = false
                 say(context.getString(R.string.log_cleared))

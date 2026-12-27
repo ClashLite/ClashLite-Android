@@ -77,7 +77,10 @@ fun resolveImport(raw: String, source: Int, allowed: Set<String> = emptySet(),
                   ask: (String) -> Unit = {}, providerError: () -> Unit = {}): Inspection? = try {
     val text = raw.trim()
     when {
-        source == 1 -> snapshot(text).let { document ->
+        source == 1 -> snapshot(text, null, allowed,
+            binary = { child, limit -> fetchDocument(child.toURL().openConnection() as HttpsURLConnection, limit).first },
+            download = { child, limit -> fetchDocument(child.toURL().openConnection() as HttpsURLConnection, limit)
+                .first.decodeToString(throwOnInvalidSequence = true) }).let { document ->
             inspectDocument(document, 1, requireEndpoint = true)?.takeIf { it.count > 0 }?.copy(sealedNodes = LinkVault.seal(document))
         }
         text.startsWith("https://", true) && (source == 0 ||

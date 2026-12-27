@@ -61,7 +61,10 @@ class DemoState(private val prefs: SharedPreferences,
     var testing by mutableStateOf(false)
     var hidden by mutableStateOf(prefs.getBoolean("hidden", false))
     internal var protection by mutableStateOf(Protection())
-    val events = mutableStateListOf<LogEvent>()
+    data class LogEvent(val label: Int, val level: Int, val id: Long, val time: Long)
+    private val appLogKey = "diagnostic.app.events"
+    private val coreLogKey = "diagnostic.core.events"
+    val events = mutableStateListOf<LogEvent>().apply { addAll(readLogs(prefs, appLogKey)) }
     internal var exitRequested by mutableStateOf(false)
     internal var exitInfo by mutableStateOf<ExitInfo?>(null)
     internal var totals by mutableStateOf(Totals())
@@ -88,7 +91,7 @@ class DemoState(private val prefs: SharedPreferences,
         connectionCount = 0
         connectionSample = 0
     }
-    val coreEvents = mutableStateListOf<LogEvent>()
+    val coreEvents = mutableStateListOf<LogEvent>().apply { addAll(readLogs(prefs, coreLogKey)) }
     fun toggleService() = toggle()
 
     fun recordDelays(p: Profile, values: IntArray) {
@@ -106,14 +109,43 @@ class DemoState(private val prefs: SharedPreferences,
     }
 
     // 只保存预定义资源和时间，不记录用户输入、原始异常、地址或订阅名。
-    private var logSerial = 0L
-    data class LogEvent(val label: Int, val level: Int, val id: Long, val time: Long)
+    private var logSerial = maxOf(events.maxOfOrNull { it.id } ?: 0L, coreEvents.maxOfOrNull { it.id } ?: 0L)
+    private fun readLogs(prefs: SharedPreferences, key: String): List<LogEvent> {
+        val rows = runCatching { JSONArray(prefs.getString(key, "[]")) }.getOrNull() ?: return emptyList()
+        val result = ArrayList<LogEvent>(minOf(rows.length(), 500))
+        for (i in 0 until minOf(rows.length(), 500)) {
+            val row = rows.optJSONObject(i) ?: continue
+            val label = row.optInt("label", 0)
+            val level = row.optInt("level", -1)
+            val id = row.optLong("id", 0L)
+            val time = row.optLong("time", 0L)
+            if (label > 0 && level in 0..3 && id > 0L && time > 0L) result.add(LogEvent(label, level, id, time))
+        }
+        return result
+    }
+    private fun saveLogs(prefs: SharedPreferences, key: String, list: List<LogEvent>) {
+        val rows = JSONArray()
+        list.take(500).forEach { row ->
+            rows.put(JSONObject().apply {
+                put("label", row.label); put("level", row.level); put("id", row.id); put("time", row.time)
+            })
+        }
+        prefs.edit().putString(key, rows.toString()).apply()
+    }
     fun log(label: Int, success: Boolean = true, core: Boolean = false,
             level: Int = if (success) 1 else if (label == R.string.core_error) 3 else 2,
             time: Long = System.currentTimeMillis()) {
         val list = if (core) coreEvents else events
         list.add(0, LogEvent(label, level, ++logSerial, time))
         if (list.size > 500) list.removeAt(list.lastIndex)
+        // 高频内核 INFO 事件按批次落盘，警告和错误立即落盘，避免日志本身阻塞 UI。
+        if (level >= 2 || logSerial % 8L == 0L) saveLogs(prefs, if (core) coreLogKey else appLogKey, list)
+    }
+
+    internal fun clearLogs(core: Boolean) {
+        val list = if (core) coreEvents else events
+        list.clear()
+        prefs.edit().remove(if (core) coreLogKey else appLogKey).apply()
     }
 
     internal var changeMode: (Int) -> Unit = { warn(R.string.core_error) }

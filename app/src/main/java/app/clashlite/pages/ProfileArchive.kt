@@ -44,6 +44,7 @@ internal fun ProfileArchive(state: DemoState, say: (String) -> Unit, close: () -
     var busy by remember { mutableStateOf(false) }
     var links by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<List<Profile>?>(null) }
+    var fileSources by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
             val before = state.profiles
@@ -61,7 +62,9 @@ internal fun ProfileArchive(state: DemoState, say: (String) -> Unit, close: () -
             }
         }
     }
-    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = if (result.resultCode == android.app.Activity.RESULT_OK)
+            result.data?.data ?: result.data?.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri else null
         if (uri != null) {
             busy = true
             scope.launch {
@@ -95,8 +98,7 @@ internal fun ProfileArchive(state: DemoState, say: (String) -> Unit, close: () -
                 Toggle(tr(R.string.pref_archive_links),links) { links = it }
                 DialogFooter(divided = true) {
                     LiteTool({
-                        runCatching { load.launch(arrayOf("*/*")) }
-                            .onFailure { say(context.getString(R.string.pref_archive_error)) }
+                        fileSources = true
                     }) { Text(tr(R.string.restore)) }
                     LiteAction({
                         runCatching { save.launch("ClashLite-profiles.clb") }
@@ -106,4 +108,11 @@ internal fun ProfileArchive(state: DemoState, say: (String) -> Unit, close: () -
             }
         }
     }
+    if (fileSources) FileSourceDialog(
+        context = context,
+        mime = "*/*",
+        close = { fileSources = false },
+        launch = { intent -> runCatching { load.launch(intent) }
+            .onFailure { say(context.getString(R.string.pref_archive_error)) } }
+    )
 }

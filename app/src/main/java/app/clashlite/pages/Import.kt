@@ -116,6 +116,7 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
     var allowed by remember { mutableStateOf(emptySet<String>()) }
     var pendingSite by remember { mutableStateOf<String?>(null) }
     var discard by remember { mutableStateOf(false) }
+    var fileSources by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val invalid = Profile(replacing?.id ?: state.nextId, name.trim()).matchesName(state.profiles)
@@ -154,7 +155,12 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
             }
         }
     }
-    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it) }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = result.data?.data ?: result.data?.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+            if (uri == null) state.warn(R.string.read_fail) else read(uri)
+        }
+    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { read(null, it) }
     fun cancel() { if (input.isBlank()) close() else discard = true }
     LiteDialog(tr(if (replacing == null) R.string.import_title else R.string.change_link), ::cancel, tr(R.string.cancel), secure = true) {
@@ -177,8 +183,7 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
             if (source == 1 || source == 3) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LiteTool({
-                        runCatching { file.launch(arrayOf(if (source == 1) "*/*" else "image/*")) }
-                            .onFailure { state.warn(R.string.read_fail) }
+                        fileSources = true
                     }) { Text(tr(if (source == 1) R.string.choose_file else R.string.choose_image)) }
                     if (source == 3) LiteTool({
                         runCatching { camera.launch(null) }.onFailure { state.warn(R.string.scan_fail) }
@@ -221,8 +226,8 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                         error = when {
                             result != null || site != null -> 0
                             raw.trim().startsWith("wireguard://", true) -> R.string.wireguard_yaml
-                            providerFailed -> { state.warn(R.string.provider_invalid); 0 }
-                            raw.trim().startsWith("https://", true) -> { state.warn(R.string.download_failed); 0 }
+                            providerFailed -> { state.log(R.string.provider_invalid, false); state.warn(R.string.provider_invalid); 0 }
+                            raw.trim().startsWith("https://", true) -> { state.log(R.string.download_failed, false); state.warn(R.string.download_failed); 0 }
                             else -> R.string.check_fail
                         }
                         if (inspection != null && (replacing == null || replacement != null)) state.warn(R.string.check_pass)
@@ -254,6 +259,12 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
             }
         }
     }
+    if (fileSources) FileSourceDialog(
+        context = context,
+        mime = if (source == 1) "*/*" else "image/*",
+        close = { fileSources = false },
+        launch = { intent -> runCatching { file.launch(intent) }.onFailure { state.warn(R.string.read_fail) } }
+    )
     if (discard) LiteDialog(tr(R.string.discard), { discard = false }, tr(R.string.keep)) {
         Caption(tr(R.string.discard_note))
         DialogFooter {

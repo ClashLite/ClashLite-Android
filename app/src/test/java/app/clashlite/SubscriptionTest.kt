@@ -106,7 +106,7 @@ class SubscriptionTest {
     @Test fun localRemoteReferenceProvidesSafeFeedback() {
         var reported = false
         val raw = "proxy-providers: {pool: {type: http, url: 'https://example.invalid/list'}}"
-        assertNull(resolveImport(raw, 1) { reported = true })
+        assertNull(resolveImport(raw, 1, ask = { reported = true }))
         assertTrue(reported)
     }
 }
