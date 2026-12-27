@@ -66,6 +66,12 @@ Clash Lite Android 是面向 Android 8.0+ ARM64 设备的代理客户端。界�
 - 设置 → 关于支持手动或前台自动检查更新、稳定版与预览版、下载加速与 GitHub 直连。启用自动检查后每次冷启动进入前台立即检查，成功后间隔 3 小时，出错后 10 分钟重试。应用从 GitHub Releases 读取元数据，不可用或没有匹配项时回退到官网 `update.json`。下载后核对文件大小和 SHA-256，由用户点击安装并在 Android 系统确认。首次可能需要允许 Clash Lite 安装应用。预览包默认订阅预览通道。
 - 发布约定见[官网说明](https://github.com/ClashLite/ClashLite-web#android-下载)。标签示例 `v0.1.0-beta.1`，预览版勾选 Pre-release，文件名 `ClashLite-0.1.0-beta.1-android-arm64-v8a.apk`。升级必须保持签名一致、递增 `versionCode` 和版本号。
 
+### GitHub 正式发布
+
+- 正式包由 [.github/workflows/release.yml](../.github/workflows/release.yml) 生成。维护者在仓库的 GitHub Actions Secrets 中配置 `CLASHLITE_KEYSTORE_BASE64`、`CLASHLITE_KEYSTORE_PASSWORD` 和 `CLASHLITE_KEY_ALIAS`，工作流只在运行时读取，私钥文件不得提交到仓库。
+- 推送稳定标签即可触发发布，例如 `git tag v0.1.3; git push origin v0.1.3`。工作流会运行 Release 单测、构建 ARM64 Concord、启用 R8 和资源压缩、签名并校验 APK，然后创建 GitHub Release 并上传 APK 与 `SHA256SUMS.txt`。
+- 共创者不需要签名私钥即可运行检查和构建 Debug。需要正式包时由有发布权限的维护者触发工作流，所有覆盖升级仍必须使用同一签名证书。
+
 ## 范围与数据
 
 - 下载仅支持 HTTPS，拒绝重定向。支持静态 `proxies`、受限的 Provider、纯文本节点链接和 Base64 列表。文件和响应上限 512 KiB，图片 8 MiB，分享输入 8192 字符，至多 4096 个节点。含不支持的协议或缺失连接字段时，运行配置可能整体拒绝。

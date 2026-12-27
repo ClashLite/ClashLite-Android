@@ -43,6 +43,7 @@ pwsh -File native/build.ps1
 - 修复缺陷时优先用能复现问题的最小输入写回归测试。默认测试应离线、可重复，使用合成数据。
 - 需要真机、VPN 或外网的检查单独标明前提和清理流程。不得通过删断言或跳过失败案例让检查通过。
 - GitHub 上的 [Android checks](.github/workflows/android.yml) 会在 Ubuntu 上编译 ARM64 原生库，并运行 JVM 单测和 Debug 组装。它不启动模拟器。模拟器合成隧道检查见手动触发的 [Android emulator check](.github/workflows/emulator.yml)。GitHub 托管跑批机不是真机测试环境。
+- 正式包由 [Android release](.github/workflows/release.yml) 工作流生成。签名材料只放在仓库的 GitHub Actions Secrets 中，使用 `CLASHLITE_KEYSTORE_BASE64`、`CLASHLITE_KEYSTORE_PASSWORD` 和 `CLASHLITE_KEY_ALIAS`，不得提交私钥文件。共创者可以正常运行测试和构建 Debug，正式包由有发布权限的维护者触发。
 - 独立测试包使用 `native/check/check.gradle`，测完后重新构建普通 APK。测试代码不进入常规包。
 
 ### 资源与仓库范围
