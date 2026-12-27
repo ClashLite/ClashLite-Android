@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 36
         buildConfigField("String", "DEBUG_VERIFIER", "\"$debugVerifier\"")
-        versionCode = 4
-        versionName = "0.1.1"
+        versionCode = 5
+        versionName = "0.1.2"
     }
     packaging { jniLibs.useLegacyPackaging = true }
     buildFeatures { compose = true; buildConfig = true }

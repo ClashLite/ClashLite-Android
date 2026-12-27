@@ -16,6 +16,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.res.*
 import androidx.compose.ui.unit.*
 import app.clashlite.home.Home
+import app.clashlite.home.minimalGlow
 import app.clashlite.demo.DemoState
 import app.clashlite.pages.*
 import app.clashlite.ui.*
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
             val demo = remember { app.clashlite.demo.Updates.state(applicationContext) }
             var theme by remember { mutableIntStateOf(prefs.getInt("theme", 0)) }
             var accent by remember { mutableIntStateOf(prefs.getInt("accent",0)) }
+            var minimal by remember { mutableStateOf(prefs.getBoolean("minimalHome", false)) }
             val language = remember { prefs.getInt("language", 0) }
             val extraCards = remember { prefs.getInt("cards", 15) and 48 }
             val dark = if (theme == 0) isSystemInDarkTheme() else theme == 2
@@ -103,7 +105,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             LiteTheme(dark,accent) {
-                Workspace(demo, active, tileConnect, { tileConnect = false }, shared, { shared = null }, extraCards) {
+                Workspace(demo, active, tileConnect, { tileConnect = false }, shared, { shared = null }, extraCards, minimal) {
                     Panel {
                         val system = stringResource(R.string.system)
                         SectionTitle(R.drawable.ic_layers, stringResource(R.string.appearance))
@@ -113,6 +115,11 @@ class MainActivity : ComponentActivity() {
                         }) { color ->
                             accent = color
                             prefs.edit().putInt("accent",color).apply()
+                        }
+                        SettingDivider()
+                        Toggle(stringResource(R.string.minimal_home), minimal) {
+                            minimal = it
+                            prefs.edit().putBoolean("minimalHome", it).apply()
                         }
                         SettingDivider()
                         SettingSelect(stringResource(R.string.lang), listOf(system, "简体中文", "English"), language) {
@@ -130,7 +137,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Workspace(demo: DemoState, active: Boolean, tileConnect: Boolean, consumeTile: () -> Unit, shared: IncomingShare?, consumed: () -> Unit,
-                      extraCards: Int, settings: @Composable () -> Unit) {
+                      extraCards: Int, minimal: Boolean, settings: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     var settingsSearch by remember(page) { mutableStateOf(false) }
     val notices = remember { mutableStateOf<Pair<Long, String>?>(null) }
@@ -173,10 +180,12 @@ private fun Workspace(demo: DemoState, active: Boolean, tileConnect: Boolean, co
         if (updates.showRelease) updates.release?.let { release ->
             key(release) { UpdateDialog(updates, release, ::say) }
         }
-        Box(Modifier.fillMaxSize().background(palette.background).safeDrawingPadding()) {
+        val minimalPage = page == Page.Home && minimal
+        val glow = if (minimalPage) Modifier.minimalGlow(demo.running) else Modifier
+        Box(Modifier.fillMaxSize().background(palette.background).then(glow).safeDrawingPadding()) {
             DockFrame(page, { page = it }) { bottom ->
                 Column(Modifier.widthIn(max = if (page in listOf(Page.Home, Page.Profiles, Page.Rules)) 1100.dp else 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                    if (page != Page.Nodes) PageHeader(page) {
+                    if (page != Page.Nodes && !minimalPage) PageHeader(page) {
                         if (page == Page.Settings) IconTool(
                             if (settingsSearch) R.drawable.ic_cancel_01 else R.drawable.ic_search_01,
                             stringResource(if (settingsSearch) R.string.cancel else R.string.pref_search)
@@ -184,7 +193,7 @@ private fun Workspace(demo: DemoState, active: Boolean, tileConnect: Boolean, co
                     }
                     tabs.SaveableStateProvider(page.name) {
                         when (page) {
-                            Page.Home -> Home(demo, active, bottom, extraCards,
+                            Page.Home -> Home(demo, active, bottom, extraCards, minimal,
                                 { page = it }, ::say)
                             Page.Nodes -> Nodes(demo, bottom, ::say) { page = Page.Profiles }
                             Page.Profiles -> Profiles(demo, bottom, ::say)

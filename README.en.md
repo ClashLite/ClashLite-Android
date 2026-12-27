@@ -56,6 +56,7 @@ In **Nodes**, expand a proxy group, filter by region, then sort by latency or hi
 
 - **Split by app and site.** In **Rules**, send traffic direct, to a node, or to a proxy group. Use the profile's own rules, or the mainland / return-to-China presets. Reconnect after changing rules.
 - **Update subscriptions.** Each remote profile can have its own refresh interval. A new download replaces the old profile only after validation. Refresh is deferred while the VPN is in use.
+- **Minimal home.** Turn on **Minimal home** under **Settings → General → Appearance**. Tap the node name at the bottom of Home to search and switch nodes. Navigation and other pages stay the same.
 - **Traffic and exit.** Home shows live rates plus today, this month and the last seven days. After connecting, the app can query the exit through IPQuery. When disconnected, look up the current public IP only on request.
 - **Notification and tile.** The foreground notification shows upload and download rates, and can switch nodes or disconnect. Add the ClashLite tile from the system Quick Settings editor.
 

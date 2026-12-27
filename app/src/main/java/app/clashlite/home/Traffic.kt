@@ -155,25 +155,7 @@ internal fun Traffic(state: DemoState) {
                 ) { long = it == 1 }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            listOf(true, false).forEach { download ->
-                val color = if (download) down else up
-                val value = bytesLabel((if (download) current?.down else current?.up) ?: 0L)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Caption(if (download) "↓  " + stringResource(R.string.down) else "↑  " + stringResource(R.string.up), color)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            value.substringBefore(" "),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 26.sp,
-                            letterSpacing = (-0.5).sp,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                        )
-                        Text(" " + value.substringAfter(" ") + "/s", Modifier.padding(bottom = 3.dp), fontSize = 12.sp, color = palette.onSurfaceVariant)
-                    }
-                }
-            }
-        }
+        SpeedReadout(current)
         val chart = Modifier.fillMaxWidth().padding(top = 12.dp).height(96.dp)
         if (current == null) {
             EmptyHint(stringResource(R.string.no_traffic), chart)
@@ -250,6 +232,42 @@ internal fun Traffic(state: DemoState) {
                         fontWeight = FontWeight.SemiBold,
                         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SpeedReadout(current: app.clashlite.vpn.Flow?, minimal: Boolean = false) {
+    val down = palette.primary
+    val up = palette.tertiary
+    Row(Modifier.fillMaxWidth()) {
+        listOf(true, false).forEach { download ->
+            val color = if (download) down else up
+            val value = bytesLabel((if (download) current?.down else current?.up) ?: 0L)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Caption(if (download) "↓  " + stringResource(R.string.down) else "↑  " + stringResource(R.string.up), color)
+                if (minimal) {
+                    androidx.compose.foundation.text.BasicText(
+                        value.substringBefore(" "),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            color = palette.onSurface,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(12.sp, 34.sp),
+                        maxLines = 1
+                    )
+                    Caption(value.substringAfter(" ") + "/s", palette.onSurfaceVariant)
+                } else Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        value.substringBefore(" "),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                        letterSpacing = (-0.5).sp,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(" " + value.substringAfter(" ") + "/s", Modifier.padding(bottom = 3.dp), fontSize = 12.sp, color = palette.onSurfaceVariant)
                 }
             }
         }

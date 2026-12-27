@@ -39,7 +39,7 @@ fun Settings(state: DemoState, bottom: Dp, say: (String) -> Unit,
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by remember(search) { mutableStateOf("") }
     val sections = listOf(
-        listOf(R.string.pref_general,R.string.appearance,R.string.theme,R.string.lang,R.string.pref_accent),
+        listOf(R.string.pref_general,R.string.appearance,R.string.theme,R.string.lang,R.string.pref_accent,R.string.minimal_home),
         listOf(R.string.pref_general,R.string.vpn_settings,R.string.vpn_notifications,R.string.pref_shortcuts),
         listOf(R.string.pref_network,R.string.pref_port,R.string.pref_sniff,R.string.pref_ipv6),
         listOf(R.string.pref_security,R.string.custom_dns,R.string.dns_query,R.string.dns_clear),

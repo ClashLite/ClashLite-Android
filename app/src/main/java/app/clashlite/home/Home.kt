@@ -33,7 +33,7 @@ import app.clashlite.ui.*
 import java.util.Locale
 
 @Composable
-fun Home(state: DemoState, active: Boolean, bottom: Dp, extraCards: Int,
+fun Home(state: DemoState, active: Boolean, bottom: Dp, extraCards: Int, minimal: Boolean,
          go: (Page) -> Unit, say: (String) -> Unit) {
     val p = state.profile
     val node = state.node
@@ -42,20 +42,24 @@ fun Home(state: DemoState, active: Boolean, bottom: Dp, extraCards: Int,
     val running = state.running
     val start = state.start
     val context = LocalContext.current
-    val clock = demoClock(start, active && running)
     val local = rememberNetworkExit(active && !running && state.synced && !state.busy) {
         say(context.getString(R.string.no_exit))
-    }
-    var picking by remember(p?.id, p?.active, mode) { mutableStateOf(false) }
-    if (picking && p != null) NodePicker(state, p, { picking = false }) {
-        picking = false
-        go(Page.Nodes)
     }
     // 同一会话仅自动查询一次。失败后保留手动重试，避免重组或切页重复请求。
     val autoExit = active && running && state.synced && !state.busy &&
         !state.exitRequested && state.exitInfo == null && state.checking == 0
     LaunchedEffect(autoExit, start) {
         if (autoExit) state.measure(EXIT, -1)
+    }
+    if (minimal) {
+        MinimalHome(state, active, local, bottom, go)
+        return
+    }
+    val clock = demoClock(start, active && running)
+    var picking by remember(p?.id, p?.active, mode) { mutableStateOf(false) }
+    if (picking && p != null) NodePicker(state, p, { picking = false }) {
+        picking = false
+        go(Page.Nodes)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 680.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -233,23 +237,8 @@ private fun ExitCard(state: DemoState, active: Boolean, local: NetworkExit) {
                     if (code.isNotEmpty()) Text(countryFlag(code), fontSize = 18.sp)
                     if (location.isNotBlank()) Caption(location)
                 }
-                if (info.risk >= 0) {
-                    val riskColor = when (info.risk) {
-                        in 0..24 -> palette.tertiary
-                        in 25..49 -> if (palette.isDark) Color(0xffedb774) else Color(0xff916300)
-                        in 50..74 -> if (palette.isDark) Color(0xffffa16e) else Color(0xffb85012)
-                        else -> palette.error
-                    }
-                    val score = "${info.risk}/100"
-                    val label = stringResource(R.string.risk) + "  " + score
-                    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <
-                        360 * LocalDensity.current.fontScale
-                    Surface(Modifier.semantics { contentDescription = label }, shape = CircleShape, color = riskColor.copy(.12f)) {
-                        Text(if (compact) score else label,
-                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = riskColor)
-                    }
-                }
+                if (info.risk >= 0) RiskBadge(info.risk)
+
             }
         }
         if (code in regionCenters) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -271,7 +260,7 @@ private fun Duration(clock: State<Long>) {
 }
 
 @Composable
-private fun Power(on: Boolean, toggle: () -> Unit) {
+internal fun Power(on: Boolean, diameter: Dp = 82.dp, enabled: Boolean = true, toggle: () -> Unit) {
     val label = stringResource(if (on) R.string.stop else R.string.start)
     val c = palette
     val dark = c.isDark
@@ -284,13 +273,14 @@ private fun Power(on: Boolean, toggle: () -> Unit) {
     val discBottom by animateColorAsState(if (on) primary else c.surfaceContainer, label = "powerBottom")
     val ink by animateColorAsState(if (on) c.onPrimary else c.onSurfaceVariant, label = "powerInk")
     Canvas(
-        Modifier.size(82.dp)
+        Modifier.size(diameter)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .clickable(source, null, role = Role.Button, onClick = toggle)
+            .clickable(source, null, enabled = enabled, role = Role.Button, onClick = toggle)
             .semantics { contentDescription = label }
     ) {
-        val discRadius = 34.dp.toPx()
+        val unit = size.minDimension / 82f
+        val discRadius = 34f * unit
         drawCircle(
             Brush.linearGradient(
                 listOf(discTop, discBottom),
@@ -299,8 +289,8 @@ private fun Power(on: Boolean, toggle: () -> Unit) {
             ),
             radius = discRadius
         )
-        val radius = 14.dp.toPx()
-        val line = 3.3.dp.toPx()
+        val radius = 14f * unit
+        val line = 3.3f * unit
         drawArc(ink, -52f, 284f, false, center - Offset(radius, radius),
             Size(radius * 2, radius * 2), style = Stroke(line, cap = StrokeCap.Round))
         drawLine(ink, center - Offset(0f, radius * 1.2f), center, line, StrokeCap.Round)
@@ -344,3 +334,26 @@ private fun Detail(icon: Int, label: String, value: String, tail: String, click:
 }
 
 internal fun maskedAddress(ip: String) = if (':' in ip) "****:****:****:****" else "***.***.***.***"
+
+// 与桌面端一致，展示服务返回的风险分。缺失或越界不能算作零风险。
+internal fun riskValue(risk: Int?): Int? = risk?.takeIf { it in 0..100 }
+
+@Composable
+internal fun RiskBadge(value: Int, showLabel: Boolean = false) {
+    val risk = riskValue(value)
+    val riskColor = when (risk) {
+        null -> palette.onSurfaceVariant
+        in 0..24 -> palette.tertiary
+        in 25..49 -> if (palette.isDark) Color(0xffedb774) else Color(0xff916300)
+        in 50..74 -> if (palette.isDark) Color(0xffffa16e) else Color(0xffb85012)
+        else -> palette.error
+    }
+    val score = risk?.let { "$it/100" } ?: "—"
+    val label = stringResource(R.string.risk) + "  " + score
+    val compact = !showLabel && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <
+        360 * LocalDensity.current.fontScale
+    Surface(Modifier.semantics { contentDescription = label }, shape = CircleShape, color = riskColor.copy(.12f)) {
+        Text(if (compact) score else label, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = riskColor)
+    }
+}
