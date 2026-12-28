@@ -208,14 +208,15 @@ class DemoState(private val prefs: SharedPreferences,
         if (!pending.add(id)) return false
         try {
             val extra = mutableSetOf<String>()
+            var failure = R.string.refresh_failed
             var result: Subscription?
             while (true) {
                 try {
-                    result = withContext(Dispatchers.IO) { refreshSubscription(link, before.subscription?.grants, extra) }
+                    result = withContext(Dispatchers.IO) { refreshSubscription(link, before.subscription?.grants, extra) { failure = it } }
                     break
                 } catch (e: ProviderConsent) {
                     // 只有手动刷新提供授权回调，后台任务不能扩大已记住的站点范围。
-                    if (ask == null || extra.size >= 8 || !ask(before.name, e.site) ||
+                    if (ask == null || extra.size >= MAX_PROVIDER_REQUESTS || !ask(before.name, e.site) ||
                         profiles.none { it.id == id && it.subscription === before.subscription }) {
                         log(R.string.provider_invalid, false)
                         return false
@@ -224,7 +225,7 @@ class DemoState(private val prefs: SharedPreferences,
                 }
             }
             if (result == null) {
-                log(R.string.refresh_failed, false)
+                log(failure, false)
                 return false
             }
             // 网络等待期间用户可能已经删除、恢复或修改该配置。

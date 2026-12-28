@@ -164,14 +164,14 @@ internal class Concord(private val vpn: VpnService) {
     }
 
     private fun clearSets() {
-        for (i in 0..15) File(home, "lite-$i.mrs").delete()
+        for (i in 0 until app.clashlite.demo.MAX_PROVIDER_REQUESTS + 8) File(home, "lite-$i.mrs").delete()
     }
 
     // Concord 读取本地 MRS。仅在应用配置时物化，禁止订阅提供路径。
     private fun stageSets(config: JSONObject) {
         val rows = config.remove("lite-mrs") as? JSONArray ?: return
         if (rows.length() == 0) return
-        require(rows.length() <= 16)
+        require(rows.length() <= app.clashlite.demo.MAX_PROVIDER_REQUESTS + 8)
         val providers = JSONObject()
         repeat(rows.length()) { i ->
             val row = rows.getJSONObject(i)

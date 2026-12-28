@@ -69,8 +69,14 @@ jobs:
           if (!(Test-Path app/src/main/jniLibs/arm64-v8a/libconcord.so) -or !(Test-Path app/src/main/jniLibs/arm64-v8a/liblite.so)) {
             throw 'Native libraries were not produced'
           }
+      - name: Validate synthetic profiles and share links with Concord
+        shell: pwsh
+        run: pwsh -File native/check/protocols.ps1
       - name: Run JVM unit tests and assemble Debug
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Verify Android routing decisions with Concord
+        shell: pwsh
+        run: pwsh -File native/check/protocols.ps1 -Routing
       - name: Confirm the Debug APK contains ARM64 libraries
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"

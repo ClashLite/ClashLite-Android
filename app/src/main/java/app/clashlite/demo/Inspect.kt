@@ -20,14 +20,17 @@ fun InputStream.bounded(limit: Int): ByteArray {
     return output.toByteArray()
 }
 
+private val reusableKeys = setOf("proxies", "use", "filter", "exclude-filter", "exclude-type", "payload", "rules")
+
 internal fun yamlRoot(text: String): Map<*, *> {
     require(text.length <= YAML_LIMIT)
     val settings = LoadSettings.builder().setCodePointLimit(YAML_LIMIT)
         .setMaxAliasesForCollections(256).setAllowDuplicateKeys(false).build()
-    // 别名只可作为 << 的值，且只指向映射。禁止集合键及跨文档引用。
+    // 仅允许模板合并和指定字段复用别名，统一检查展开后的资源占用。禁止集合键及跨文档引用。
     class Level(val mapping: Boolean, val merges: Boolean = false) {
         var key = mapping
         var merge = false
+        var reusable = false
     }
     val levels = mutableListOf<Level>()
     var documents = 0
@@ -41,17 +44,22 @@ internal fun yamlRoot(text: String): Map<*, *> {
             is SequenceEndEvent, is MappingEndEvent -> levels.removeAt(levels.lastIndex)
             is ScalarEvent, is SequenceStartEvent, is MappingStartEvent, is AliasEvent -> {
                 val parent = levels.lastOrNull()
+                val reusable = parent?.reusable == true
                 val merging = parent?.merge == true || parent?.merges == true
                 if (parent != null && parent.mapping) {
                     if (parent.key) {
                         require(event is ScalarEvent)
+                        parent.reusable = event.value in reusableKeys
                         parent.merge = event.value == "<<"
                         hasMerge = hasMerge || parent.merge
-                    } else parent.merge = false
+                    } else {
+                        parent.merge = false
+                        parent.reusable = false
+                    }
                     parent.key = !parent.key
                 }
                 when (event) {
-                    is AliasEvent -> require(merging && ++aliases <= 256)
+                    is AliasEvent -> require((merging || reusable) && ++aliases <= 256)
                     is MappingStartEvent -> levels.add(Level(true))
                     is SequenceStartEvent -> levels.add(Level(false, merging))
                     else -> Unit
@@ -63,7 +71,7 @@ internal fun yamlRoot(text: String): Map<*, *> {
     }
     require(documents == 1 && levels.isEmpty())
     val loaded = Load(settings).loadFromString(text) as Map<*, *>
-    return if (hasMerge) expandTemplates(loaded) else loaded
+    return if (hasMerge || aliases > 0) expandTemplates(loaded) else loaded
 }
 
 data class Inspection(val count: Int, val remote: Boolean, val managed: List<String> = emptyList(),
@@ -113,7 +121,18 @@ internal fun inspectDocument(raw: String, source: Int, requireEndpoint: Boolean,
                 val server = entry["server"] as String
                 require(server.isNotBlank() && server.length <= 512 && server.none { it.isWhitespace() || it.isISOControl() })
                 require(entry["port"].toString().toIntOrNull() in 1..65535)
-                require((entry["type"] as String).lowercase() in app.clashlite.vpn.supportedProxyTypes)
+                val type = (entry["type"] as String).lowercase()
+                require(type in app.clashlite.vpn.supportedProxyTypes)
+                // 与 Concord 的必填字段对齐，避免保存已知无法加载的节点。
+                fun present(key: String) = when (val value = entry[key]) {
+                    is String -> value.isNotBlank()
+                    is Number -> true
+                    else -> false
+                }
+                when (type) {
+                    "hysteria" -> require(present("up") && present("down"))
+                    "mieru" -> require(present("transport") && present("username") && present("password"))
+                }
             }
             importedNode(name, entry["type"] as String, entry["udp"] == true)
         }

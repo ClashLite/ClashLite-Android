@@ -3,7 +3,6 @@ package app.clashlite.vpn
 import android.app.*
 import android.content.*
 import android.os.*
-import android.net.Uri
 import android.net.VpnService
 import android.util.Log
 import app.clashlite.demo.*
@@ -45,6 +44,7 @@ class TestHost : Activity(), ServiceConnection {
                             // 真实应用的 HTTPS 只需要确认 CONNECT 已经到达指定出口。
                             // 不读取后续 TLS 字节，避免把二进制内容当作 HTTP 行等待。
                             if (intent.hasExtra("realAppPackage")) {
+                                if (req.startsWith("CONNECT 192.0.2.1:")) return@use
                                 hits[i].incrementAndGet()
                                 log("proxy " + i + " " + req.substringBefore(" "))
                                 it.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray())
@@ -112,8 +112,7 @@ class TestHost : Activity(), ServiceConnection {
     }
 
     /**
-     * 真机专用的真实应用包名验证。目标应用只访问本机保留地址，两个合成 HTTP
-     * 出口分别对应未命中和命中节点，避免把公网流量或用户数据带入测试。
+     * 从桌面入口启动目标应用，只统计本机代理收到的连接，不转发或记录目标地址。
      */
     private fun runRealAppRouteCheck(target: String) {
         scope.launch {
@@ -126,31 +125,27 @@ class TestHost : Activity(), ServiceConnection {
                 }.joinToString("\n") + "\nrules:\n  - MATCH,REJECT"
                 val imported = requireNotNull(resolveImport(raw, 1))
                 profile = Profile(9, "RealApp", 1, inventory = listOf(0, 1),
-                    routes = mapOf("app:$target" to 1),
+                    routes = mapOf("app:$target" to 1.inv()),
                     subscription = Subscription(imported.entries, sealedNodes = imported.sealedNodes))
                 DemoState(getSharedPreferences("real_app_check", MODE_PRIVATE)).save(profile)
-                // 连接时选择第二个合成节点，应用规则若命中应只增加出口 1。
-                rpc(CONNECT, 1)
+                // 默认节点 0，应用固定节点 1，未匹配的连接拒绝。
+                check(rpc(CONNECT, 0).getInt("selected") == 0)
                 delay(1200)
+                val baseline = hits.map { it.get() }
+                log("default=0 app=1 before launch=$baseline")
                 withContext(Dispatchers.Main) {
-                    val view = Intent(Intent.ACTION_VIEW, Uri.parse("http://192.0.2.1:8080/clashlite-real"))
-                        .setPackage(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     val launch = packageManager.getLaunchIntentForPackage(target)
                         ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(if (packageManager.resolveActivity(view, 0) != null) view
-                        else requireNotNull(launch) { "no launch activity" })
+                    startActivity(requireNotNull(launch) { "no launch activity" })
                 }
-                repeat(16) {
-                    if (hits[1].get() > 0) return@repeat
-                    delay(500)
-                }
-                log("real app package=$target hits=${hits.joinToString()}")
-                check(hits[1].get() > 0 && hits[0].get() == 0)
+                delay(6000)
+                val delta = hits.indices.map { hits[it].get() - baseline[it] }
+                log("real app package=$target hits=${delta.joinToString()}")
+                check(delta[1] > 0 && delta[0] == 0)
                 rpc(STOP)
                 log("PASS real app route")
             } catch (e: Throwable) {
-                log("FAIL real app route " + e.javaClass.simpleName + " " +
-                    (e.message ?: ""))
+                log("FAIL real app route " + e.javaClass.simpleName)
                 runCatching { rpc(STOP) }
             } finally {
                 runOnUiThread { finish() }
@@ -373,6 +368,19 @@ rules:
                         rpc(DNS_CLEAR)
                         log("logical rules, live selector, default reset, DNS clear OK")
                     } finally { rpc(STOP) }
+                    // 同一目标在订阅中指向节点 0，包名覆盖必须优先走节点 1。
+                    for (preset in 1..2) {
+                        profile = smart.copy(preset=preset, overrides=emptyMap(),
+                            routes=mapOf("app:$packageName" to 1.inv()))
+                        try {
+                            rpc(CONNECT,0)
+                            delay(800)
+                            val beforeOther = hits[0].get()
+                            fetch(1)
+                            check(hits[0].get()==beforeOther)
+                            log("app overrides smart preset=$preset and source OK")
+                        } finally { rpc(STOP) }
+                    }
                     profile = smart
                     try {
                         rpc(CONNECT)

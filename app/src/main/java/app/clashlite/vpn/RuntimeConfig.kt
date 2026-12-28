@@ -114,7 +114,7 @@ internal suspend fun Concord.buildConfig(payload: String, count: Int, mode: Int,
                     }
                 }
                 val binary = (root["lite-mrs"] as? List<*>).orEmpty()
-                require(binary.size <= 8)
+                require(binary.size <= MAX_PROVIDER_REQUESTS)
                 val ids = binary.mapIndexed { i, item ->
                     val row = item as Map<*, *>
                     val id = "Mrs-$i"
@@ -167,7 +167,7 @@ internal suspend fun Concord.buildConfig(payload: String, count: Int, mode: Int,
     if (mode == 0) {
         // 订阅的 MRS 编号在前。只传递密封快照内容，不允许外部指定本地路径。
         for (bundle in policy.sets.filter { it.format == "mrs" }) {
-            require(mrs.length() < 16 && bundle.behavior in listOf("domain","ipcidr"))
+            require(mrs.length() < MAX_PROVIDER_REQUESTS + 8 && bundle.behavior in listOf("domain","ipcidr"))
             mrs.put(obj("behavior" to bundle.behavior, "data" to LinkVault.open(bundle.payload)))
         }
     }

@@ -15,13 +15,10 @@ concurrency:
 
 jobs:
   release:
+    if: startsWith(github.ref, 'refs/tags/v')
     name: signed ARM64 release
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      KEYSTORE_BASE64: ${{ secrets.CLASHLITE_KEYSTORE_BASE64 }}
-      KEYSTORE_PASSWORD: ${{ secrets.CLASHLITE_KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.CLASHLITE_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,16 +55,16 @@ jobs:
           pwsh -File native/build.ps1
       - name: Run release tests and assemble
         run: ./gradlew :app:testReleaseUnitTest :app:assembleRelease --stacktrace
-      - name: Require release signing secrets
-        shell: bash
-        run: |
-          test -n "$KEYSTORE_BASE64" || { echo 'Missing CLASHLITE_KEYSTORE_BASE64'; exit 1; }
-          test -n "$KEYSTORE_PASSWORD" || { echo 'Missing CLASHLITE_KEYSTORE_PASSWORD'; exit 1; }
-          test -n "$KEY_ALIAS" || { echo 'Missing CLASHLITE_KEY_ALIAS'; exit 1; }
       - name: Sign and verify APK
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CLASHLITE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CLASHLITE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CLASHLITE_KEY_ALIAS }}
         run: |
           set -euo pipefail
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}"
+          trap 'rm -f work/release/release.p12 work/release/keystore-password.txt' EXIT
           mkdir -p work/release
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > work/release/release.p12
           ZIPALIGN="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/zipalign"
@@ -86,7 +83,12 @@ jobs:
             --out "$OUTPUT" "$ALIGNED"
           rm -f work/release/release.p12 work/release/keystore-password.txt work/release/ClashLite-android-arm64-v8a-aligned.apk
           "$APKSIGNER" verify --verbose --print-certs "$OUTPUT"
-          sha256sum "$OUTPUT" | tee work/release/SHA256SUMS.txt
+          # 固定 0.1.2 的正式签名，避免发布无法覆盖升级的 APK。
+          CERT=$("$APKSIGNER" verify --print-certs "$OUTPUT" | awk '/certificate SHA-256 digest:/ {print $NF}')
+          test "$CERT" = "fbe9e1e7cff1f091ae1a73a02f5ec15facdfbd474040c6ddda58de7e64502ac1"
+          "${ZIPALIGN%/*}/aapt" dump badging "$OUTPUT" > work/release/badging.txt
+          grep -F "versionName='$VERSION'" work/release/badging.txt
+          (cd work/release && sha256sum "$(basename "$OUTPUT")" | tee SHA256SUMS.txt)
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -100,11 +102,10 @@ jobs:
         with:
           generate_release_notes: false
           body: |
-            Clash Lite Android 0.1.3
+            - 修复部分带规则集和代理组的订阅导入失败。
+            - 改善节点筛选和空分组回退，细化导入失败提示。
 
-            - 完善本地 YAML、远程 Provider、系统分享和文件选择器导入。
-            - 完善应用、网站和 Android 包名分流。
-            - ARM64，支持 Android 8.0 及以上。
+            ARM64 · Android 8.0+
           files: |
             work/release/ClashLite-*-android-arm64-v8a.apk
             work/release/SHA256SUMS.txt

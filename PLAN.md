@@ -2,6 +2,11 @@
 
 本文件记录实现进度、验证命令和未测项。用户可见说明以 [README.md](README.md) 和 [docs/GUIDE.md](docs/GUIDE.md) 为准。已发布版本的功能以 [ChangeLog.md](ChangeLog.md) 为准。本地构建日志、截图和设备记录留在被忽略的 `work/`、`preview/` 与 `native/check/*.log`。
 
+## 分流回归
+- [x] M261DB 独立测试包另测小红书。默认节点 0，包名固定节点 1，未匹配拒绝。第一次 6 秒内两端均无命中，第二次确认系统 VPN 包含目标 UID，应用在前台，启动前计数均为 0，随后 6 秒分别收到 0、105 次 CONNECT。仅验证本机入口，无公网转发。记录见本地 `work/xhs-first.log` 和 `work/xhs-device.log`。
+- [x] `:app:testDebugUnitTest :app:assembleDebug` 通过，122 项 JVM 测试。运行 `pwsh -File native/check/protocols.ps1 -Routing`，Concord 对 14 份编译规则的 286 次 TCP/UDP 路由判定通过，包含 24 个预设包名、智能应用开关、双向分流、Geo 回退和手动优先级。包名为模拟系统回调输入。
+- [x] M261DB（Android 17、ARM64）独立测试包通过系统 VPN 测试。测试包自身 TCP 流量在国内、回国两种预设下均按包名固定到节点 1，未命中时按 CIDR 回退。两路回环计数 10、13，测试结束已断开。未接管第三方应用流量。记录见本地 `work/route-device.log`。
+
 ## 1 · 离线原型
 - [x] 阅读 MatTrace 约定、设计、Activity、Theme、Frost、Liquid、Modal 和桌面首页、仪表板、流量、内核配置与规则说明。
 - [x] 单 Activity、API 26、Compose M3、中英与主题、通用浮层。
@@ -142,6 +147,11 @@
 - [ ] 验收 Geo 数据、逐连接负载均衡、局域网认证监听、版本检查及性能。
 
 ## 第三阶段 · 代理列表及规则集
+
+- [x] 0.1.3 后续修复。合成样本复现并修复空列表被写成 YAML 引用、代理组共用成员列表和第 9 个附属文件被拒绝。增加错误分类和分组解析回归，未确认原反馈的确切输入。
+- [x] 离线执行 `gradlew.bat --offline --max-workers=2 --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebug :app:assembleRelease`，两种构建各 121 项通过，无跳过。15 种 YAML 节点分别搭配 4 种组、26 行规则、两套完整预设、应用和网站规则。另测 20 种分享链接、文本和 Base64。远程响应为合成数据，MRS 索引测试不含实际文件解码。
+- [x] 本机 `pwsh -File native/check/protocols.ps1` 通过。Concord 62ba5f98 按 Android 设置解析 15 份单节点和 1 份混合配置、20 种分享链接。`cargo +1.100.1 test --manifest-path work/concord/Cargo.toml --locked --offline -j 2 -p concord-config` 通过 485 项，默认跳过 1 个大型压力测试。
+- [ ] 待脱敏样本和授权设备复核导入、密文恢复、远程下载、VPN 连接与实际出站。本轮设备分流检查范围见上文。
 
 - [x] 内嵌和同源 HTTPS 代理列表、domain / ipcidr / classical 规则集、顺序展开、加密快照与导入异常提示。
 - [x] 离线 :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease 构建成功。53 项单测通过，包含 6 项新增合成测试。ARM64 未签名 Release 20,821,609 字节。构建记录 work/provider-final.log。

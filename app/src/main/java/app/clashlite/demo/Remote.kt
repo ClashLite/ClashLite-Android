@@ -1,5 +1,6 @@
 package app.clashlite.demo
 
+import app.clashlite.R
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.net.URI
@@ -40,19 +41,32 @@ internal object LinkVault {
     }
 }
 
+private class ImportFailure(val reason: Int) : IllegalArgumentException()
+
+private fun sealImport(value: String) = try {
+    LinkVault.seal(value)
+} catch (_: Exception) {
+    throw ImportFailure(R.string.import_storage_error)
+}
+
 internal fun requestSubscription(url: String, keepNodes: Boolean = false, allowed: Set<String> = emptySet(), connect: (URI) -> HttpsURLConnection =
     { it.toURL().openConnection() as HttpsURLConnection }): Inspection {
     val uri = URI(url)
     require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null &&
         uri.port != 0 && uri.port <= 65535 && uri.rawFragment == null && '\\' !in url && url.length <= 8192)
-    val (body, usage) = fetchDocument(connect(uri), YAML_LIMIT)
+    val (body, usage) = try {
+        fetchDocument(connect(uri), YAML_LIMIT)
+    } catch (_: Exception) {
+        throw ImportFailure(R.string.import_network_error)
+    }
     val document = snapshot(body.decodeToString(throwOnInvalidSequence = true), uri, allowed,
         binary = { child, limit -> fetchDocument(connect(child), limit).first }) { child, limit ->
             fetchDocument(connect(child), limit).first.decodeToString(throwOnInvalidSequence = true)
         }
-    return requireNotNull(parseDocument(document, requireEndpoint = keepNodes)).copy(remote = true, usage = usage,
-        grants = if (keepNodes && allowed.isNotEmpty()) LinkVault.seal(allowed.joinToString("\n")) else null,
-        sealedNodes = if (keepNodes) LinkVault.seal(document) else null)
+    val parsed = parseDocument(document, requireEndpoint = keepNodes) ?: throw ImportFailure(R.string.import_profile_error)
+    return parsed.copy(remote = true, usage = usage,
+        grants = if (keepNodes && allowed.isNotEmpty()) sealImport(allowed.joinToString("\n")) else null,
+        sealedNodes = if (keepNodes) sealImport(document) else null)
 }
 
 internal fun fetchDocument(connection: HttpsURLConnection, limit: Int): Pair<ByteArray, Usage?> {
@@ -74,31 +88,35 @@ internal fun fetchDocument(connection: HttpsURLConnection, limit: Int): Pair<Byt
 }
 
 fun resolveImport(raw: String, source: Int, allowed: Set<String> = emptySet(),
-                  ask: (String) -> Unit = {}, providerError: () -> Unit = {}): Inspection? = try {
+                  ask: (String) -> Unit = {}, failure: (Int) -> Unit = {}): Inspection? = try {
     val text = raw.trim()
     when {
         source == 1 -> snapshot(text, null, allowed,
             binary = { child, limit -> fetchDocument(child.toURL().openConnection() as HttpsURLConnection, limit).first },
             download = { child, limit -> fetchDocument(child.toURL().openConnection() as HttpsURLConnection, limit)
                 .first.decodeToString(throwOnInvalidSequence = true) }).let { document ->
-            inspectDocument(document, 1, requireEndpoint = true)?.takeIf { it.count > 0 }?.copy(sealedNodes = LinkVault.seal(document))
+            inspectDocument(document, 1, requireEndpoint = true)?.takeIf { it.count > 0 }?.copy(sealedNodes = sealImport(document))
         }
         text.startsWith("https://", true) && (source == 0 ||
-            (text.none { it == '\n' || it == '\r' } && URI(text).userInfo == null)) -> requestSubscription(text, true, allowed).copy(encryptedLink = LinkVault.seal(text))
+            (text.none { it == '\n' || it == '\r' } && URI(text).userInfo == null)) -> requestSubscription(text, true, allowed).copy(encryptedLink = sealImport(text))
         source == 0 -> null
         else -> parseDocument(text, requireEndpoint = true)?.let { parsed ->
-            if (text.length <= 8192) LinkVault.seal(text).let { parsed.copy(encryptedLink = it, sealedNodes = it) } else null
+            if (text.length <= 8192) sealImport(text).let { parsed.copy(encryptedLink = it, sealedNodes = it) } else null
         }
     }
 } catch (e: ProviderConsent) {
     ask(e.site)
     null
-} catch (_: InvalidProvider) {
-    providerError()
+} catch (e: InvalidProvider) {
+    failure(e.reason)
+    null
+} catch (e: ImportFailure) {
+    failure(e.reason)
     null
 } catch (_: Exception) { null }
 
-internal fun refreshSubscription(link: String, grants: String?, extra: Set<String>): Subscription? = try {
+internal fun refreshSubscription(link: String, grants: String?, extra: Set<String>,
+                                 failure: (Int) -> Unit = {}): Subscription? = try {
     val url = LinkVault.open(link)
     val allowed = grants?.let { LinkVault.open(it).lines().toSet() }.orEmpty() + extra
     require(allowed.size <= 32)
@@ -106,6 +124,12 @@ internal fun refreshSubscription(link: String, grants: String?, extra: Set<Strin
     result.copy(encryptedLink = link).toSubscription()
 } catch (e: ProviderConsent) {
     throw e
+} catch (e: InvalidProvider) {
+    failure(e.reason)
+    null
+} catch (e: ImportFailure) {
+    failure(e.reason)
+    null
 } catch (_: Exception) { null }
 
 fun revealLink(ciphertext: String): String? = try {

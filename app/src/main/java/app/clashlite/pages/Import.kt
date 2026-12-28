@@ -211,11 +211,11 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                     busy = true
                     val raw = input
                     scope.launch {
-                        var providerFailed = false
+                        var failure = 0
                         var site: String? = null
                         val permitted = allowed
                         val (inspection, replacement) = withContext(Dispatchers.IO) {
-                            val item = resolveImport(raw, source, permitted, { site = it }) { providerFailed = true }
+                            val item = resolveImport(raw, source, permitted, { site = it }) { failure = it }
                             val next = if (item != null && replacing != null && item.remote)
                                 replacing.refreshed(item.toSubscription(), System.currentTimeMillis()) else null
                             item to next
@@ -226,7 +226,8 @@ internal fun ImportProfile(state: DemoState, sources: List<String>, close: () ->
                         error = when {
                             result != null || site != null -> 0
                             raw.trim().startsWith("wireguard://", true) -> R.string.wireguard_yaml
-                            providerFailed -> { state.log(R.string.provider_invalid, false); state.warn(R.string.provider_invalid); 0 }
+                            failure != 0 -> { state.log(failure, false); state.warn(failure); 0 }
+                            source == 1 -> { state.log(R.string.import_profile_error, false); state.warn(R.string.import_profile_error); 0 }
                             raw.trim().startsWith("https://", true) -> { state.log(R.string.download_failed, false); state.warn(R.string.download_failed); 0 }
                             else -> R.string.check_fail
                         }

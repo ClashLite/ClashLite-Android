@@ -11,9 +11,11 @@ internal fun Subscription.sourceDocument(): SourceRules {
         val names = (root["proxies"] as List<*>).mapIndexed { i, entry ->
             (entry as Map<*, *>)["name"] as String to i
         }.toMap()
-        val aliases = (root["proxy-groups"] as? List<*>).orEmpty().mapIndexed { i, group ->
-            (group as Map<*, *>)["name"] as String to "Source-$i"
-        }.toMap()
+        val types = (root["proxies"] as List<*>).associate { item ->
+            val node = item as Map<*, *>
+            node["name"] as String to node["type"] as String
+        }
+        val aliases = resolveGroups((root["proxy-groups"] as? List<*>).orEmpty(), names, types)
         val binary = (root["lite-mrs"] as? List<*>).orEmpty().map { (it as Map<*, *>)["id"] as String }
         source = SourceRules((root["rules"] as? List<*>).orEmpty().map { it as String },
             names, aliases.keys, aliases, binary.toSet())

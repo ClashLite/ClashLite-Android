@@ -100,15 +100,17 @@ internal fun compileRules(mode: Int, count: Int, policy: Policy, source: SourceR
     }
     val preset = policy.preset != 0
     fun resolve(name: String): String = when {
-        name == "DIRECT" || name in rejectTargets -> name
+        name in builtinTargets -> name
         name in source.nodes -> node(source.nodes.getValue(name))
         name in source.aliases -> source.aliases.getValue(name)
-        name == "PROXY" || name in source.groups -> GROUP
+        name == "PROXY" || name == "GLOBAL" || name in source.groups -> GROUP
+        name == "BLOCK" -> "REJECT"
         else -> throw UnsupportedPolicy()
     }
     val rules = mutableListOf<String>()
+    val binaryNames = source.binarySets.indices.map { "Mrs-$it" }.toSet()
     val binarySets = policy.sets.filter { it.format == "mrs" }
-    ensure(binarySets.size <= 8 && source.binarySets.size <= 8)
+    ensure(binarySets.size <= 8 && source.binarySets.size <= MAX_PROVIDER_REQUESTS)
     for (key in orderedRoutes(policy.routes, policy.routeOrder)) {
         val kind = key.substringBefore(':')
         val type = ruleTypes[kind] ?: throw UnsupportedPolicy()
@@ -165,7 +167,7 @@ internal fun compileRules(mode: Int, count: Int, policy: Policy, source: SourceR
             ensure(parts.size == 3 || parts.size == 4 && parts[3] == "no-resolve")
             if (!geo && type in geoKinds) throw MissingGeo()
             if (type == "RULE-SET") {
-                ensure(parts[1] in source.binarySets && parts[1].matches(Regex("Mrs-[0-7]")))
+                ensure(parts[1] in source.binarySets && parts[1] in binaryNames)
                 "RULE-SET," + parts[1] + "," + target(parts[2]) + if (parts.size == 4) ",no-resolve" else ""
             } else checkedRule(type, parts[1], target(parts[2]), parts.size == 4)
         }
@@ -217,7 +219,9 @@ internal fun compileRules(mode: Int, count: Int, policy: Policy, source: SourceR
     return rules
 }
 
-private val rejectTargets = setOf("REJECT", "REJECT-DROP", "REJECT-TINYGIF")
+private val rejectTargets = setOf("REJECT", "REJECT-DROP", "REJECT-TINYGIF", "REJECT-NO-DROP",
+    "REJECT-IMG", "REJECT-DICT", "REJECT-ARRAY", "REJECT-200", "REJECT-VIDEO")
+internal val builtinTargets = rejectTargets + setOf("DIRECT", "PASS", "PASS-RULE", "COMPATIBLE")
 
 internal fun overrideKey(index: Int, line: String) = "$index:" + sha256(line.toByteArray())
 

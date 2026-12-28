@@ -41,6 +41,8 @@ pwsh -File native/build.ps1
 ### 单元测试与回归
 
 - 修复缺陷时优先用能复现问题的最小输入写回归测试。默认测试应离线、可重复，使用合成数据。
+- 完成原生库准备后，运行 `pwsh -File native/check/protocols.ps1`。它与 JVM 单测共用 `app/src/test/resources/` 中的合成 YAML 和分享链接，使用锁定的 Concord 配置库检查节点、组和规则。新增协议时同步补充样本和数量断言。此检查不发起连接。
+- 执行完整的 `:app:testDebugUnitTest` 后运行 `pwsh -File native/check/protocols.ps1 -Routing`。Rust 引擎使用 Kotlin 生成的规则、内置 Geo 文件和合成 TCP/UDP 元数据验证出口。修改应用预设时同步检查 `native/check/routing.rs` 的预期包名及数量。系统 UID 归属和实际 TUN 流量需另做授权设备检查。
 - 需要真机、VPN 或外网的检查单独标明前提和清理流程。不得通过删断言或跳过失败案例让检查通过。
 - GitHub 上的 [Android checks](.github/workflows/android.yml) 会在 Ubuntu 上编译 ARM64 原生库，并运行 JVM 单测和 Debug 组装。它不启动模拟器。模拟器合成隧道检查见手动触发的 [Android emulator check](.github/workflows/emulator.yml)。GitHub 托管跑批机不是真机测试环境。
 - 正式包由 [Android release](.github/workflows/release.yml) 工作流生成。签名材料只放在仓库的 GitHub Actions Secrets 中，使用 `CLASHLITE_KEYSTORE_BASE64`、`CLASHLITE_KEYSTORE_PASSWORD` 和 `CLASHLITE_KEY_ALIAS`，不得提交私钥文件。共创者可以正常运行测试和构建 Debug，正式包由有发布权限的维护者触发。

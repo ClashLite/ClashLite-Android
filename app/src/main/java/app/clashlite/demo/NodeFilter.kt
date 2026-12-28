@@ -3,11 +3,28 @@ package app.clashlite.demo
 // 订阅表达式只解析有界的字面量、首尾锚点和通配符，不执行来源提供的回溯正则。
 private fun nameMatch(raw: String): (String) -> Boolean {
     require(raw.length in 1..512)
+    val parts = raw.split('`')
+    require(parts.size <= 32 && parts.none { it.isEmpty() })
+    val tests = parts.map(::filterPart)
+    return { name -> tests.any { it(name) } }
+}
+
+private fun filterPart(raw: String): (String) -> Boolean {
     val ignoreCase = raw.startsWith("(?i)")
-    val source = raw.removePrefix("(?i)").removeSurrounding("(", ")")
+    val body = raw.removePrefix("(?i)")
+    val source = if (body.startsWith("(?")) body else body.removeSurrounding("(", ")")
     val alternatives = source.split('|')
     require(alternatives.size <= 32)
-    val tests = alternatives.map { term ->
+    val tests: List<(String) -> Boolean> = alternatives.map { term ->
+        // 仅识别常用的英文地区代码边界，用户输入的代码部分始终按字面量处理。
+        val left = "(?<![a-z])"
+        val right = "(?![a-z])"
+        if (term.startsWith(left) && term.endsWith(right)) {
+            val code = term.removePrefix(left).removeSuffix(right)
+            require(code.matches(Regex("[A-Za-z]{1,16}")))
+            val boundary = Regex((if (ignoreCase) "(?i)" else "") + left + code + right)
+            return@map boundary::containsMatchIn
+        }
         val start = term.startsWith('^')
         val end = term.endsWith('$')
         val words = term.removePrefix("^").removeSuffix("$").split(".*")

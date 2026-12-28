@@ -1,6 +1,7 @@
 package app.clashlite
 
 import app.clashlite.demo.*
+import app.clashlite.vpn.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.URL
@@ -108,5 +109,126 @@ class SubscriptionTest {
         val raw = "proxy-providers: {pool: {type: http, url: 'https://example.invalid/list'}}"
         assertNull(resolveImport(raw, 1, ask = { reported = true }))
         assertTrue(reported)
+    }
+
+    @Test fun sameYamlWithSharedMembersAndRuleSetsWorksInBothImportPaths() {
+        val raw = """
+            members: &list [Lab, DIRECT]
+            proxies: [{name: Lab, type: http, server: lab.invalid, port: 8080}]
+            proxy-groups:
+              - {name: PROXY, type: select, proxies: *list}
+              - {name: Other, type: select, proxies: *list}
+            rule-providers:
+              news: {type: inline, behavior: domain, payload: ['+.example.invalid']}
+            rules: ['RULE-SET,news,PROXY', 'MATCH,Other']
+        """.trimIndent()
+        val local = snapshot(raw)
+        val parsed = requireNotNull(inspectDocument(local, 1, true))
+        assertEquals(listOf("PROXY", "Other"), parsed.selectors.map { it.name })
+        assertTrue(parsed.selectors.all { it.members == listOf("Lab","DIRECT") })
+        assertEquals(listOf("DOMAIN-SUFFIX,example.invalid,PROXY", "MATCH,Other"), yamlRoot(local)["rules"])
+        val remote = requestSubscription("https://example.invalid/main") { Response(200, raw) }
+        assertEquals(parsed.selectors, remote.selectors)
+        assertThrows(InvalidProvider::class.java) { snapshot(raw.replace("[Lab, DIRECT]", "[*list]")) }
+    }
+
+    @Test fun ninthSmallRuleSourceDoesNotRejectEntireSubscription() {
+        val raw = "proxies: [{name: Lab, type: http, server: lab.invalid, port: 8080}]\nrule-providers:\n" +
+            (1..9).joinToString("\n") { "  r$it: {type: http, behavior: domain, url: https://example.invalid/$it}" } +
+            "\nrules:\n" + (1..9).joinToString("\n") { "  - RULE-SET,r$it,DIRECT" }
+        val doc = snapshot(raw, java.net.URI("https://example.invalid/main")) { uri, _ ->
+            "payload: ['site${uri.path.drop(1)}.invalid']"
+        }
+        assertEquals((1..9).map { "DOMAIN,site$it.invalid,DIRECT" }, yamlRoot(doc)["rules"])
+    }
+
+    @Test fun everyYamlProtocolWithEveryGroupAndSupportedRule() {
+        val raw = requireNotNull(javaClass.getResource("/protocols.yaml")).readText().replace("\r\n", "\n")
+        val rows = raw.substringBefore("proxy-groups:").lines().drop(1).filter { it.isNotBlank() }
+        val complete = requireNotNull(parseDocument(snapshot(raw), true))
+        assertEquals(supportedProxyTypes.size, complete.count)
+        assertEquals(complete.entries.map { it.name }, complete.selectors.single().members)
+        val tail = "proxy-groups:" + raw.substringAfter("proxy-groups:")
+        val expected = (yamlRoot(raw)["rules"] as List<*>).drop(3).dropLast(1).map { it as String }
+        val tested = mutableSetOf<String>()
+        for (row in rows) {
+            val input = "proxies:\n$row\n$tail"
+            val doc = snapshot(input)
+            val local = requireNotNull(inspectDocument(doc, 1, true))
+            val remote = requestSubscription("https://example.invalid/main") { Response(200, input) }
+            assertEquals(local.entries, remote.entries)
+            assertEquals(local.selectors, remote.selectors)
+            val node = local.entries.single()
+            val type = node.protocol.lowercase()
+            tested.add(type)
+            assertEquals(listOf(node.name), local.selectors.single().members)
+            val root = yamlRoot(doc)
+            val nodes = mapOf(node.name to 0)
+            val groups = mutableListOf<String>()
+            val aliases = resolveGroups(root["proxy-groups"] as List<*>, nodes, mapOf(node.name to type)) {
+                _, kind, options, _, _ ->
+                groups.add(kind)
+                assertTrue(type, "Node-0" in options)
+            }
+            assertEquals(listOf("select", "url-test", "fallback", "load-balance"), groups)
+            val rules = (root["rules"] as List<*>).map { it as String }
+            val source = SourceRules(rules, nodes, aliases.keys, aliases)
+            val compiled = compileRules(0, 1, Policy(), source, geo = true)
+            assertEquals(type, listOf("DOMAIN-SUFFIX,example.invalid,Source-0",
+                "IP-CIDR,192.0.2.0/24,Source-1,no-resolve", "DOMAIN,news.invalid,Source-2") +
+                expected.map { it.replace(",PROXY", ",Source-0") } + "MATCH,Source-3", compiled.drop(4))
+            assertEquals("MATCH,Node-0", compileRules(0, 1, Policy(),
+                source.copy(rules = listOf("FINAL,${node.name}"))).last())
+            for ((preset, table) in listOf(1 to "mainland", 2 to "overseas")) {
+                val policy = Policy(preset = preset, smartApps = true,
+                    routes = mapOf("app:org.example.custom" to 1, "host:blocked.invalid" to 2))
+                val smart = java.io.File("src/main/res/raw/$table.yaml").useLines {
+                    compileRules(0, 1, policy, source, it, geo = true)
+                }
+                val domestic = if (preset == 1) "DIRECT" else GROUP
+                val abroad = if (preset == 1) GROUP else "DIRECT"
+                assertEquals(GROUP, PreviewInput(pkg = "org.example.custom").inspect(smart)?.target)
+                assertEquals("REJECT", PreviewInput(host = "blocked.invalid").inspect(smart)?.target)
+                assertEquals(domestic, PreviewInput(pkg = "com.tencent.mm").inspect(smart)?.target)
+                assertEquals(abroad, PreviewInput(pkg = "com.spotify.music").inspect(smart)?.target)
+                assertEquals(domestic, PreviewInput(host = "www.bilibili.com").inspect(smart)?.target)
+                assertEquals("MATCH,$abroad", smart.last())
+                assertEquals(listOf("MATCH,$GROUP"), compileRules(1, 1, policy, source))
+                assertEquals(listOf("MATCH,DIRECT"), compileRules(2, 1, policy, source))
+            }
+        }
+        assertEquals(supportedProxyTypes, tested)
+        assertEquals(22, expected.size)
+    }
+
+    @Test fun everyShareSchemeInPlainBase64AndRemoteLists() {
+        val links = requireNotNull(javaClass.getResource("/links.txt")).readText().trim()
+        val expected = listOf("SS", "SSR", "VMESS", "VLESS", "TROJAN", "HYSTERIA", "TUIC", "MIERU",
+            "HYSTERIA2", "HYSTERIA2", "ANYTLS", "HYSTERIA2", "HYSTERIA2", "SOCKS5", "SOCKS5",
+            "SOCKS5", "HTTP", "HTTP", "NAIVE", "NAIVE")
+        for (body in listOf(links, Base64.getEncoder().encodeToString(links.toByteArray()))) {
+            val parsed = requireNotNull(parseDocument(body, true))
+            assertEquals(expected, parsed.entries.map { it.protocol })
+            val remote = requestSubscription("https://example.invalid/list") { Response(200, body) }
+            assertEquals(parsed.entries, remote.entries)
+            assertEquals(links.lines(), nodeDocument(body, expected.size) { fail() }.links)
+        }
+    }
+
+    @Test fun providerErrorsIdentifyStageWithoutLeakingInput() {
+        val yaml = """
+            proxies: [{name: Lab, type: http, server: lab.invalid, port: 8080}]
+            rule-providers: {a: {type: http, url: 'https://example.invalid/private', behavior: domain}}
+            rules: ['RULE-SET,a,PROXY']
+        """.trimIndent()
+        fun errorFor(input: String, status: Int) = assertThrows(InvalidProvider::class.java) {
+            requestSubscription("https://example.invalid/main") { uri ->
+                if (uri.path == "/main") Response(200, input) else Response(status, "invalid")
+            }
+        }.also { assertNull(it.message); assertNull(it.cause) }.reason
+        assertEquals(R.string.import_rule_network, errorFor(yaml, 404))
+        assertEquals(R.string.import_rule_content, errorFor(yaml, 200))
+        assertEquals(R.string.import_rule_missing, errorFor(yaml.replace("SET,a", "SET,b"), 200))
+        assertEquals(R.string.import_yaml_error, errorFor(yaml + "\ninvalid: [", 200))
     }
 }

@@ -374,4 +374,15 @@
     <string name="app_verifying">Verifying SHA-256…</string>
     <string name="app_estimating">Estimating time remaining…</string>
     <string name="app_eta">Time left %1$d:%2$02d</string>
+    <string name="provider_limit">Provider count or size limit exceeded</string>
+    <string name="import_yaml_error">Check YAML syntax and template references</string>
+    <string name="import_rule_missing">A referenced rule set is missing</string>
+    <string name="import_rule_content">Check rule set format and behavior</string>
+    <string name="import_node_source">Check node provider content and filters</string>
+    <string name="import_node_network">Could not download the node provider. Check connectivity and response size.</string>
+    <string name="import_rule_network">Could not download the rule set. Check connectivity and response size.</string>
+    <string name="import_duplicate_node">Empty or duplicate node name</string>
+    <string name="import_storage_error">Could not encrypt the profile</string>
+    <string name="import_profile_error">Check the profile format, nodes and proxy groups</string>
+    <string name="import_network_error">Check the subscription HTTPS URL, connectivity and response size.</string>
 </resources>

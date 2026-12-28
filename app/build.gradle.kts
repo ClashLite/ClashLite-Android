@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 36
         buildConfigField("String", "DEBUG_VERIFIER", "\"$debugVerifier\"")
-        versionCode = 6
-        versionName = "0.1.3"
+        versionCode = 7
+        versionName = "0.1.4"
     }
     packaging { jniLibs.useLegacyPackaging = true }
     buildFeatures { compose = true; buildConfig = true }
@@ -42,6 +42,13 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+tasks.withType<Test>().configureEach {
+    inputs.files("src/main/res/raw/mainland.yaml", "src/main/res/raw/overseas.yaml")
+    val cases = layout.buildDirectory.dir("routing/$name")
+    outputs.dir(cases)
+    systemProperty("routing.output", cases.get().asFile.absolutePath)
+}
 
 dependencies {
     testImplementation("junit:junit:4.13.2")

@@ -374,4 +374,15 @@
     <string name="app_verifying">正在校验 SHA-256…</string>
     <string name="app_estimating">正在估算剩余时间…</string>
     <string name="app_eta">预计剩余 %1$d:%2$02d</string>
+    <string name="provider_limit">节点源或规则集超过数量或大小限制</string>
+    <string name="import_yaml_error">配置解析失败，请检查 YAML 语法和模板引用</string>
+    <string name="import_rule_missing">规则引用了未定义的规则集</string>
+    <string name="import_rule_content">规则集内容无效，请检查格式和规则类型</string>
+    <string name="import_node_source">节点源内容或筛选设置无效</string>
+    <string name="import_node_network">节点源下载失败，请检查网络和响应大小</string>
+    <string name="import_rule_network">规则集下载失败，请检查网络和响应大小</string>
+    <string name="import_duplicate_node">节点名称为空或重复</string>
+    <string name="import_storage_error">无法加密保存订阅</string>
+    <string name="import_profile_error">配置解析失败，请检查节点和代理组</string>
+    <string name="import_network_error">订阅下载失败，请检查 HTTPS 地址、网络和响应大小</string>
 </resources>
