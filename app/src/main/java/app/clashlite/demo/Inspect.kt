@@ -5,6 +5,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.api.lowlevel.Parse
 import org.snakeyaml.engine.v2.events.*
 import java.net.URI
+import java.net.URLDecoder
 import java.io.InputStream
 
 const val YAML_LIMIT = 512 * 1024
@@ -81,15 +82,23 @@ data class Inspection(val count: Int, val remote: Boolean, val managed: List<Str
 fun inspect(raw: String, source: Int, onConfig: ((Map<*, *>) -> Unit)? = null): Inspection? =
     inspectDocument(raw, source, false, onConfig)
 
+// 节点名允许未转义的分隔符，片段中的加号不代表空格。
+private fun shareName(text: String): String? =
+    URLDecoder.decode(text.substringAfter('#', "").replace("+", "%2B"), "UTF-8").takeIf { it.isNotBlank() }
+
 internal fun inspectDocument(raw: String, source: Int, requireEndpoint: Boolean,
                              onConfig: ((Map<*, *>) -> Unit)? = null): Inspection? = runCatching {
     val text = raw.trim().removePrefix("\uFEFF")
     require(text.isNotBlank() && text.length <= YAML_LIMIT)
     if (source != 1) {
         require(text.length <= 8192)
-        val uri = URI(text)
+        val uri = URI(text.substringBefore('#'))
         val scheme = uri.scheme.lowercase()
-        val remote = (scheme == "https" || scheme == "http") && uri.userInfo == null
+        val remote = scheme == "https" && uri.userInfo == null
+        if (scheme == "http" && uri.userInfo == null) {
+            require(!uri.host.isNullOrBlank() && uri.port in 1..65535)
+            require(uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")
+        }
         if (remote) require(!uri.host.isNullOrBlank() && uri.userInfo == null && (uri.port == -1 || uri.port in 1..65535))
         else require(scheme in setOf("ss", "ssr", "vmess", "vless", "trojan", "hysteria", "hysteria2", "hy2",
             "hysteria2+realm", "hy2+realm", "tuic", "socks", "socks5", "socks5h", "anytls", "naive+https",
@@ -98,7 +107,7 @@ internal fun inspectDocument(raw: String, source: Int, requireEndpoint: Boolean,
         require(source != 0 || remote)
         if (remote) Inspection(0, true)
         else Inspection(1, false, entries = listOf(importedNode(
-            uri.fragment?.takeIf { it.isNotBlank() } ?: scheme.uppercase(), when (scheme) {
+            shareName(text) ?: scheme.uppercase(), when (scheme) {
                 "naive+https", "naive+quic" -> "naive"
                 "hy2", "hy2+realm", "hysteria2+realm" -> "hysteria2"
                 "socks", "socks5h" -> "socks5"

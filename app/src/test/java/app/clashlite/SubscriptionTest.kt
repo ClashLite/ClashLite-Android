@@ -34,6 +34,29 @@ class SubscriptionTest {
         assertNull(parseDocument("https://example.invalid/x"))
     }
 
+    @Test fun shareNameAllowsRawSeparatorsAndDecodesOnce() {
+        val link = "trojan://demo@127.0.0.1:443#香港 [01] | A+B%20%2520"
+        for (input in listOf(link, Base64.getEncoder().encodeToString(link.toByteArray()))) {
+            assertEquals("香港 [01] | A+B %20", parseDocument(input, true)?.entries?.single()?.name)
+        }
+        assertNull(parseDocument("trojan://bad host:443#Lab"))
+        assertNull(parseDocument("trojan://demo@127.0.0.1:443#Lab%0A01"))
+    }
+
+    @Test fun httpProxyWithoutCredentialsIsALocalNode() {
+        val link = "http://127.0.0.1:8080#Local [01] | HTTP"
+        assertEquals("HTTP", inspect(link, 2)?.entries?.single()?.transport)
+        val links = "$link\ntrojan://demo@127.0.0.1:443#Lab"
+        for (input in listOf(links, Base64.getEncoder().encodeToString(links.toByteArray()))) {
+            assertEquals(listOf("Local [01] | HTTP", "Lab"), parseDocument(input, true)?.entries?.map { it.name })
+        }
+        assertNull(resolveImport(link, 0))
+        assertTrue(inspect("https://127.0.0.1:8080#Lab", 2)!!.remote)
+        for (endpoint in listOf("127.0.0.1", "127.0.0.1:0", "127.0.0.1:65536", ":8080", "127.0.0.1:8080/sub")) {
+            assertNull(parseDocument("http://$endpoint"))
+        }
+    }
+
     @Test fun desktopUsageHeader() {
         val usage = parseUsage("upload=1024; download=2.5e3; total=1073741824; expire=0")!!
         assertEquals(3524L, usage.used)
@@ -63,6 +86,11 @@ class SubscriptionTest {
 
     private class Response(val status: Int, val data: String): HttpsURLConnection(URL("https://example.invalid")) {
         var closed = false
+        val headers = mutableMapOf<String, String>()
+        override fun setRequestProperty(key: String?, value: String?) {
+            if (key != null && value != null) headers[key] = value
+            super.setRequestProperty(key, value)
+        }
         override fun disconnect() { closed = true }
         override fun usingProxy() = false
         override fun connect() = Unit
@@ -79,6 +107,7 @@ class SubscriptionTest {
         val fake = Response(200, SAMPLE_YAML)
         val result = requestSubscription("https://example.invalid/config") { fake }
         assertTrue(fake.closed && !fake.instanceFollowRedirects && !fake.useCaches)
+        assertEquals("ClashLite/Android clash.meta", fake.headers["User-Agent"])
         assertEquals(9L, result.usage!!.used)
         assertEquals("Osaka", result.entries.last().name)
         assertTrue(result.remote)
@@ -87,6 +116,47 @@ class SubscriptionTest {
             assertTrue(it.closed)
         }
         assertThrows(IllegalArgumentException::class.java) { requestSubscription("http://example.invalid") { fake } }
+    }
+
+    @Test fun subscriptionFragmentIsDroppedBeforeRequest() {
+        for (link in listOf("https://example.invalid/sub?token=x#Lab%20Network", "https://example.invalid/sub?token=x#Lab Network | 备注")) {
+            var requested: java.net.URI? = null
+            val result = requestSubscription(link) { uri -> requested = uri; Response(200, SAMPLE_YAML) }
+            assertEquals("Osaka", result.entries.last().name)
+            assertNull(requested!!.rawFragment)
+            assertEquals("token=x", requested!!.rawQuery)
+            assertEquals("/sub", requested!!.path)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            requestSubscription("https://user@example.invalid/sub#Lab") { Response(200, SAMPLE_YAML) }
+        }
+    }
+
+    @Test fun metaAwarePanelReturnsModernProtocolsForSubscriptionUserAgent() {
+        val panel = object : HttpsURLConnection(URL("https://example.invalid")) {
+            private var userAgent = ""
+            override fun setRequestProperty(key: String?, value: String?) {
+                if (key.equals("User-Agent", true) && value != null) userAgent = value
+                super.setRequestProperty(key, value)
+            }
+            override fun disconnect() = Unit
+            override fun usingProxy() = false
+            override fun connect() = Unit
+            override fun getResponseCode() = 200
+            override fun getContentLengthLong() = -1L
+            override fun getInputStream() = (
+                if (userAgent.contains("clash.meta", ignoreCase = true))
+                    "proxies:\n  - {name: Meta-01, type: anytls, server: 192.0.2.12, port: 443, password: test}"
+                else
+                    "proxies: []"
+            ).byteInputStream()
+            override fun getCipherSuite() = "fixture"
+            override fun getLocalCertificates(): Array<Certificate>? = null
+            override fun getServerCertificates(): Array<Certificate> = emptyArray()
+        }
+        val result = requestSubscription("https://example.invalid/sub", keepNodes = false) { panel }
+        assertEquals("Meta-01", result.entries.single().name)
+        assertEquals("ANYTLS", result.entries.single().protocol)
     }
     @Test fun providerFetchUsesSameLimitsAndPreservesMainUsage() {
         val raw = "proxy-providers: {pool: {type: http, url: 'https://example.invalid/list'}}"

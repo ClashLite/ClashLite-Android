@@ -24,6 +24,7 @@ Clash Lite 通过系统 VPN 接管设备流量，由随包提供的 [Concord](ht
 
 1. **安装客户端**　从[稳定版发布页](https://github.com/ClashLite/ClashLite-Android/releases/latest)下载 `ClashLite-*-android-arm64-v8a.apk`。需要 Android 8.0 及以上的 ARM64 设备。安装前可用发布页的校验信息核对文件。
 2. **导入订阅**　在「订阅」粘贴 HTTPS 订阅地址或节点分享链接，也可以导入本地 Clash YAML、二维码，或从系统分享接收。检查通过后再确认。首次导入会自动启用。
+   分享链接的节点名可包含空格、竖线和方括号。无认证 HTTP 代理请在「分享链接」中输入 `http://主机:端口`。
 3. **选择节点并连接**　在「节点」测速并选择线路，回到「首页」点电源，确认 Android 的 VPN 请求。连接后可用首页或前台通知断开。
 
 关掉应用界面后，VPN 前台服务会继续运行。更换当前订阅或更新正在使用的配置前，请先断开。

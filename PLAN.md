@@ -2,6 +2,9 @@
 
 本文件记录实现进度、验证命令和未测项。用户可见说明以 [README.md](README.md) 和 [docs/GUIDE.md](docs/GUIDE.md) 为准。已发布版本的功能以 [ChangeLog.md](ChangeLog.md) 为准。本地构建日志、截图和设备记录留在被忽略的 `work/`、`preview/` 与 `native/check/*.log`。
 
+## 分享链接导入
+- [x] 分别复现并修复节点名含特殊字符和无认证 HTTP 代理导入失败的问题，覆盖纯文本和 Base64 列表。`:app:testDebugUnitTest :app:assembleDebug` 通过，126 项 JVM 测试全部通过。缺少本地 Cargo 工作目录及 Concord 源码，未完成原生回归和真机验证。
+
 ## 分流回归
 - [x] M261DB 独立测试包另测小红书。默认节点 0，包名固定节点 1，未匹配拒绝。第一次 6 秒内两端均无命中，第二次确认系统 VPN 包含目标 UID，应用在前台，启动前计数均为 0，随后 6 秒分别收到 0、105 次 CONNECT。仅验证本机入口，无公网转发。记录见本地 `work/xhs-first.log` 和 `work/xhs-device.log`。
 - [x] `:app:testDebugUnitTest :app:assembleDebug` 通过，122 项 JVM 测试。运行 `pwsh -File native/check/protocols.ps1 -Routing`，Concord 对 14 份编译规则的 286 次 TCP/UDP 路由判定通过，包含 24 个预设包名、智能应用开关、双向分流、Geo 回退和手动优先级。包名为模拟系统回调输入。

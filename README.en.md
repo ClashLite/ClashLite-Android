@@ -24,6 +24,7 @@ Clash Lite routes device traffic through the system VPN and forwards it with the
 
 1. **Install Clash Lite.** Download `ClashLite-*-android-arm64-v8a.apk` from the [stable release page](https://github.com/ClashLite/ClashLite-Android/releases/latest). Requires Android 8.0 or later on an ARM64 device. Verify the file with the checksums on the release page.
 2. **Add a profile.** In **Profiles**, paste an HTTPS subscription URL or a share link, import a local Clash YAML file or QR code, or receive a share from another app. Review the result before saving. The first imported profile is selected automatically.
+   Node names after `#` can contain spaces, vertical bars and square brackets. To import an HTTP proxy without credentials, enter `http://host:port` as a share link.
 3. **Pick a node and connect.** Test and choose a node in **Nodes**, then tap the power button on **Home** and accept the Android VPN prompt. Disconnect from Home or the foreground notification.
 
 The VPN foreground service keeps running after you leave the app UI. Disconnect before replacing the active profile or updating the profile currently in use.

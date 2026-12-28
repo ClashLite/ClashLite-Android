@@ -51,9 +51,10 @@ private fun sealImport(value: String) = try {
 
 internal fun requestSubscription(url: String, keepNodes: Boolean = false, allowed: Set<String> = emptySet(), connect: (URI) -> HttpsURLConnection =
     { it.toURL().openConnection() as HttpsURLConnection }): Inspection {
-    val uri = URI(url)
+    // 片段（如 #机场名）不会发给服务器。先去掉再解析，未编码的备注也不会导致整条链接被拒。
+    val uri = URI(url.substringBefore('#'))
     require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null &&
-        uri.port != 0 && uri.port <= 65535 && uri.rawFragment == null && '\\' !in url && url.length <= 8192)
+        uri.port != 0 && uri.port <= 65535 && '\\' !in url && url.length <= 8192)
     val (body, usage) = try {
         fetchDocument(connect(uri), YAML_LIMIT)
     } catch (_: Exception) {
@@ -76,7 +77,8 @@ internal fun fetchDocument(connection: HttpsURLConnection, limit: Int): Pair<Byt
             readTimeout = 15000
             useCaches = false
             instanceFollowRedirects = false
-            setRequestProperty("User-Agent", "ClashLite/Android Clash")
+            // 携带 clash.meta 兼容标识，避免面板按旧版 Clash 过滤 anytls、vless、hysteria2 等协议。
+            setRequestProperty("User-Agent", "ClashLite/Android clash.meta")
         }
         require(connection.responseCode == 200 && connection.contentLengthLong <= limit)
         val usage = parseUsage(connection.getHeaderField("subscription-userinfo"))
@@ -98,7 +100,7 @@ fun resolveImport(raw: String, source: Int, allowed: Set<String> = emptySet(),
             inspectDocument(document, 1, requireEndpoint = true)?.takeIf { it.count > 0 }?.copy(sealedNodes = sealImport(document))
         }
         text.startsWith("https://", true) && (source == 0 ||
-            (text.none { it == '\n' || it == '\r' } && URI(text).userInfo == null)) -> requestSubscription(text, true, allowed).copy(encryptedLink = sealImport(text))
+            (text.none { it == '\n' || it == '\r' } && URI(text.substringBefore('#')).userInfo == null)) -> requestSubscription(text, true, allowed).copy(encryptedLink = sealImport(text))
         source == 0 -> null
         else -> parseDocument(text, requireEndpoint = true)?.let { parsed ->
             if (text.length <= 8192) sealImport(text).let { parsed.copy(encryptedLink = it, sealedNodes = it) } else null
