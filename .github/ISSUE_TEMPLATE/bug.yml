@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        请先搜索已有问题。安全漏洞请按[安全报告指南](https://github.com/ClashLite/ClashLite-Android/blob/main/SECURITY.md)私下反馈。
+        请先搜索已有问题。安全漏洞请按[安全报告指南](https://github.com/ClashLite/Clash-Lite/blob/main/SECURITY.md)私下反馈。
         请勿上传真实订阅、配置、密钥、IP 地址或未脱敏的截图和日志。
   - type: input
     id: version
@@ -17,18 +17,19 @@ body:
   - type: input
     id: platform
     attributes:
-      label: Android 版本、设备和架构
-      placeholder: Android 15，ARM64
+      label: 操作系统、版本和架构
+      placeholder: Windows 11 x64、macOS arm64 或 Ubuntu x64
     validations:
       required: true
   - type: dropdown
     id: mode
     attributes:
-      label: 连接状态
+      label: 接入方式
       options:
-        - 未连接 VPN
-        - 已连接 VPN
-        - 系统始终开启 VPN
+        - 未开启系统代理或 TUN
+        - 系统代理
+        - TUN
+        - 系统代理和 TUN 同时开启
         - 不确定或无关
   - type: textarea
     id: steps

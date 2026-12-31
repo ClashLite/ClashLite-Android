@@ -1,54 +1,62 @@
-# Clash Lite Android 编程助手指南
+# Clash Lite 编程助手指南
 
-本文件适用于整个仓库。使用简体中文。界面规范以 [design.md](design.md) 为准，模块职责见 [架构说明](docs/ARCHITECTURE.md)，用户可见行为见 [使用手册](docs/GUIDE.md)。
-
-## 按任务查阅
-
-| 任务 | 先读 |
-| --- | --- |
-| 红线（设备、网络、验证、提交、日志、测试） | 本文件以下各节，每次任务必读 |
-| 下一步、未验收项 | [PLAN.md](PLAN.md) |
-| README、手册、发布说明 | [README.md](README.md)、[docs/GUIDE.md](docs/GUIDE.md) |
-| 模块职责、进程边界、目录 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| 界面设计、组件复用、尺寸 | [design.md](design.md) |
-| 代码、测试、资源和待发布更新 | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| GitHub 检查、Issue 和 PR 模板 | [.github/](.github/) |
-
-只在本目录开发，兄弟项目只读。禁止改宿主代理、路由或手机上的系统 VPN 选项。
+全仓库适用。先读 [贡献指南](CONTRIBUTING.md)，开始前说明目标行为和验证方式。只读审查停在结论，本地预览保留未暂存差异。
 
 ## 开始前
 
-1. 阅读本文件和相关模块，检查 `git status -sb`。保留工作区中其他人的改动，限定本次任务范围。
-2. 不读取或展示与任务无关的用户配置。测试使用合成订阅、临时目录和回环地址。
-3. 仅用 `adb` 指定已确认的真机序列号验证。电脑内存有限，未经用户明确要求不启动模拟器。真机安装和 VPN 授权分别征得用户同意。设备上若已有活动 VPN，先停止，不要并行接管。
+1. 运行 `python3 scripts/doctor.py --json`、`git status -sb`，区分已有修改，保留他人的暂存与未暂存工作。
+2. 确认正在提供网络的实例。`cargo dev` 监听源码、资源和 Cargo 文件，保存会重启开发实例并停掉开发内核。有断网风险时先在隔离副本验证，同步前取得用户许可。
+3. 未获明确授权，不切换系统代理、TUN、DNS 或结束在用客户端。不读取或展示无关用户配置。只用合成订阅、临时目录和随机回环端口。仅在可恢复的隔离环境点名运行具备前提的系统测试，禁止批量执行忽略测试。
+4. 功能或修复先查[路线图](docs/ROADMAP.md)。按[架构说明](docs/ARCHITECTURE.md)定位模块、三层职责与控件，阅读相关实现和测试。
 
-## 实现与验证
+## 按任务查阅
 
-- 单 app 模块。[MainActivity](app/src/main/java/app/clashlite/MainActivity.kt) 管窗口与导航。`ui` 放主题、导航、弹层和复用控件，`home` 放首页，`pages` 放其余页面，`demo` 放订阅与规则数据，`vpn` 放服务与内核接入。私有或 `internal` 优先。跨页面复用组件和双语资源。注释解释生命周期、线程、权限和数据所有权。增加依赖前记录必要性、许可与体积影响。
-- 界面必须组件化：按钮、图标按钮、筛选芯片、表单与弹窗底栏一律复用 `ui/Controls.kt` 与 `ui/Components.kt`。禁止在页面里手写散落的按钮样式或弹窗底栏。所有操作按钮统一高度、圆角和字号，同行不得大小不一；主按钮默认自适应宽度。提示 `Capsule` 固定在底部居中。
-- 仅 `:vpn` 持有内核、TUN 和规则。UI 用受限 Binder 获取快照。禁止在 `Application` 初始化 Compose 或内核。列表用稳定 key，Canvas 局部刷新，离开前台停止 UI 采样。先测量再优化。
-- 网络配置不可信，限制大小、路径、监听与外部引用，校验后原子替换并可回滚。订阅、密钥、地址及日志不得写入 Bundle、截图、版本库或诊断输出。默认禁用局域网监听。
-- 每阶段运行 `assembleDebug` 和相关测试，记录命令、结果和未测项。改 UI 检查深浅、中英、字体、旋转和返回。改内核检查授权撤销、断线、重启与 fd 释放。性能报告附设备、版本、负载、时长和原始记录。原始记录留在被忽略的 `work/`。
-- GitHub 托管检查见 [.github/workflows/android.yml](.github/workflows/android.yml)：在 Ubuntu 上编译 ARM64 Concord，再跑 JVM 单测和 Debug 组装。GitHub 没有 Android 真机池。模拟器检查只通过手动触发的 [.github/workflows/emulator.yml](.github/workflows/emulator.yml) 运行，使用 API 35 Google x86_64 镜像、独立测试包和合成回环节点。常规提交和 PR 不启动模拟器。真机验证仍走授权设备。
-- 同步更新 [PLAN.md](PLAN.md) 和 [ChangeLog.md](ChangeLog.md)。用户可见行为变化时同步 [README.md](README.md)、[README.en.md](README.en.md) 和 [docs/GUIDE.md](docs/GUIDE.md)。
+- 桌面 NSH 界面先读 [design.md](design.md) 和[界面开发手册](docs/AGENT_TASKS.md#界面开发)，从 [ui/mod.rs](src/ui/mod.rs) 进入。紧凑控件按内容排版，同行网格卡片按钮统一、等高。手动操作和短暂状态统一用 `Inputs::notify` 顶部悬浮通知，每次仅一次，后台自动成功静默。校验、进度、持续故障与数据就地展示。
+- 后台状态与网络操作归 Rust 服务管理，复用消息和恢复逻辑。桌面关窗只隐藏，托盘和代理继续，退出才停内核。网络接管先读 [network.rs](src/network.rs)。
+- README、截图、平台表和内存图查[任务手册](docs/AGENT_TASKS.md)与对应 README。资源移动前查引用，归档后逐文件比对，不整体忽略 icons 或 docs。
+- macOS 打包时 `.app` 签名不覆盖子组件。签应用前逐个按需 ad-hoc 签署 Contents/MacOS 下的辅助程序（含 concord、clashlite-agent），在 scripts/test_packaging.py 覆盖 Intel 等平台未签名输入。
 
-## AI 修改约定
+## Android 开发
 
-- 开始前列明目标行为和验证方式。发现已有改动时先区分来源，保留其他人的工作。只读审查停在结论。
-- 优先使用项目现有组件、服务消息和平台封装。注释写清原因、约束与失败边界。不要把聊天过程、临时调试输出或个人路径写入源码。
-- 修复时说明哪些输入曾经失败、现在如何验证。区分单测、独立测试包、构建和真机结果。编译通过不能代替设备实测。
-- 不要忽略整个 `app/src/main/res/` 或 `docs/`。移动资源前查找所有引用。`work/`、`preview/`、`.so`、APK、日志、`local.properties` 和签名材料不得提交。
-- 每次交付前对照 `git status -sb`、`git diff` 和未跟踪文件核对范围。只处理本次任务相关改动。
+先查 [Android 开发与验收](docs/ANDROID.md)、[设计规范](design.md#android-架构与设计要求)和[复用边界](docs/ARCHITECTURE.md#android-与桌面端的复用边界)。与桌面端对照业务行为和失败回滚。手机端保留原生布局，仅暴露 Android 可执行的操作。
 
-## Git 与发布
+| 改动 | 入口与约束 |
+| --- | --- |
+| 订阅、规则、节点、测速、流量 | 先查共享 Rust 服务及业务 crate。通用缺陷在共享层复现并修复，同时验证桌面入口和关闭默认 UI 特性的库。禁止在 Kotlin 维护第二套解析或分流规则 |
+| 页面和组件 | 从 [MainActivity](android/app/src/main/java/app/clashlite/MainActivity.kt) 进入。复用 [ui](android/app/src/main/java/app/clashlite/ui) 组件和主题，首页在 home，其余页面在 pages。文案与占位符同步更新 values 和 values-zh。旧 NSH 移动壳仅供历史对照 |
+| 命令和状态 | 沿 [ServiceClient](android/app/src/main/java/app/clashlite/android/ServiceClient.kt) → Binder → [CoreService](android/app/src/main/java/app/clashlite/android/CoreService.kt) → [Android FFI](crates/clashlite-android-ffi/src) 核对。操作完成以服务快照为准。重绑、取消和切换订阅后丢弃过期响应 |
+| 系统能力 | [系统适配](android/java/src/app/clashlite/android) 负责授权、TUN、包名与 UID、通知和磁贴。内核由 `:vpn` 管理，UI 离开后停止采样，保留用户连接。文件只读用户选定的文档。日志、测试和截图不得包含订阅凭据、完整 IP 或个人应用清单 |
 
-- 默认不提交、不推送、不发布。用户明确要求提交后，检查差异与敏感文件，按单一目的提交。
-- Agent 创建的提交使用小写类型前缀：`feat`、`fix`、`perf`、`refactor`、`style`、`docs`、`test`、`ci`、`build`、`chore`、`release`、`revert`。标题格式为 `类型: 简短说明` 或 `类型(范围): 简短说明`。
-- 另获发布授权后递增 `versionCode` 和版本号，审核许可及源码提供义务，验证 R8、ABI 和基线配置、签名与摘要。私钥、调试校验文件和 `signing.properties` 留在仓库外。
-- 发布标签、预发布标记和 APK 文件名遵循 [官网 Android 下载说明](https://github.com/ClashLite/ClashLite-web#android-下载)。
+### Android 验证与打包
 
-## 待发布更新
+1. 修改前查 [测试记录](docs/ANDROID.md#验收记录)，用合成输入复现。修改后执行对应的 Rust、JVM 或脚本用例，落到同一编号。区分离线用例、构建和真机结果，只有验收通过才能打勾。
+2. 工作流或打包改动先跑 `python3 -m unittest scripts.test_check.WorkflowGuardTests scripts.test_android scripts.test_android_compact`。按[构建说明](docs/ANDROID.md#compose-构建与迁移包)准备 Android 依赖，运行 Gradle 的 `:app:testDebugUnitTest` 和 `:app:lintDebug`。跳过 prepareEngine 的结果仅用于静态检查和 JVM 测试。实际 APK 须另验内核、Geo、签名、对齐和摘要。
+3. ADB 先核对设备、包名和正在使用的 VPN。独立 Dev 使用 `app.clashlite.android`。未经授权不安装、清数据或接管流量。正式包 `app.clashlite` 覆盖升级需核对 0.1.2 证书、递增版本码、最低 API 与原数据，禁止用卸载绕过签名冲突。
+4. [Android checks](.github/workflows/android.yml) 仅在 android 分支推送、手动运行或被显式调用时执行。最低系统统一为 Android 9（API 28），以 [Gradle 配置](android/gradle.properties)为准。推送并行构建三种 ABI，每种一份独立 Dev 测量包。CI 只读，不用正式密钥。用户要求跳过 CI 时在提交消息中使用 `[skip ci]`。0.1.x 旧更新器无法筛选最低系统版本。仅授权的 0.6.2 双仓迁移可按[发布核对表](docs/ANDROID.md#062-更新发布)显式允许 API 26 升至 28，并告知 Android 8 用户保留旧版。日常预检仍拦截抬高最低系统要求的包。正式包、标签、跨分支合并和发布均需单独授权。
 
-- 每次修改都检查根目录 [ChangeLog.md](ChangeLog.md)。具体的新增功能、交互调整、缺陷修复和性能优化随代码逐条记录，一行一项。写清限制，不写计划、测试过程或未完成的功能。
-- 不要把多项独立变更揉进同一条总结。仅纯文档、测试、格式化或无运行行为变化的内部整理可豁免，交付时说明原因。
-- 不得改写已发布版本的记录。
+## PR 自动检查
+
+- 禁止恢复或新增 PR 自动检查：任何 `.github/workflows/*.yml` 或 `*.yaml` 不得用 `pull_request`、`pull_request_target` 等 PR 事件触发检查、构建或发布，不得借单行、数组（流式序列）或多行块映射等 YAML 写法绕过此规则。保留 `main`、`Dev` 的 push 触发、`workflow_dispatch` 手动验证、原有发布权限与本地门禁 `scripts/check.py`。
+- 禁止 Agent 在 PR 事件上或代 PR 自动调用检查工作流：不得为 PR 分支自动触发 Desktop checks，不得在创建或更新 PR 后以等待自动检查结果代替本地门禁，也不得调用 `github.event.pull_request` 等 PR 专属逻辑。
+- 除非用户在当前任务中显式授权改变本规则，否则不得恢复、新增或绕过上述禁止；授权不推定到其他 PR、分支或工作流。
+
+## 验证与交付
+
+- 遵循[代码与注释](CONTRIBUTING.md#代码与注释)和[单元测试与回归](CONTRIBUTING.md#单元测试与回归)。先复现再修复。按贡献指南运行 `python3 scripts/check.py`，含格式、测试、Clippy、差异检查和更新日志 check、audit、preview、preview --stable。逐项核对发布以来的提交与日志。
+- 对照路线图，只勾选已验证部分并去掉预计版本，部分完成则拆项并保留剩余版本。无对应项无需补写。
+- 每次检查 [ChangeLog.md](ChangeLog.md)。按[待发布更新](CONTRIBUTING.md#待发布更新)在 Unreleased 逐条记录具体变化，格式为「- **具体标题**：说明」，标题最多 24 字，写明平台和限制，并按重要性从高到低排序（重要新功能与关键缺陷修复优先，其次是交互调整与性能优化，最后是启动、构建与依赖等维护项）。禁止合并独立变化、改写归档。纯 CI、测试、文档、格式或无行为变化的内部重构可豁免并说明。
+- 每次提交前及交付前核对 `git status -sb`、`git diff`、`git diff --cached` 和未跟踪文件。只暂存任务相关差异，排除密钥、个人路径、真实流量记录与打包产物。
+- 默认每项独立改动验证后立即本地提交，再开始下一项。配套测试、文档、路线图与日志同提交。按[提交规范](CONTRIBUTING.md#4-发起-pull-request)用小写类型和英文冒号加空格，如 `fix(ui): 修复窄窗截断`。不擅自改写历史。
+- 说明变更、失败输入、实测平台、未覆盖场景与风险，区分单测、模拟、构建和真机。未经明确要求不改版本、归档、打标签、推送、合并、发布或对外留言。桌面发版只用手动 Desktop release。
+
+## 局部指南
+
+按任务补读下表。即使工具不自动加载子目录指南，或改的是同名入口文件（如 src/service.rs），也适用对应指南。
+
+| 范围 | 指南 |
+| --- | --- |
+| Rust、共享库、工作区 | [源码](src/AGENTS.md) |
+| NSH、页面、控件 | [界面](src/ui/AGENTS.md) |
+| 服务、会话与消息 | [服务](src/service/AGENTS.md) |
+| 接管与恢复、平台封装 | [网络](src/network/AGENTS.md)、[平台](src/platform/AGENTS.md) |
+| 验证、打包与发布 | [脚本](scripts/AGENTS.md) |

@@ -1,69 +1,169 @@
-# 参与 Clash Lite Android
+# 参与 Clash Lite
 
-欢迎提交 Bug 报告、文档修订、界面改进和性能优化。项目以 `main` 为主分支。较大的交互改动、协议变化或新增依赖，建议先在 [Issues](https://github.com/ClashLite/ClashLite-Android/issues) 说明使用场景和代价。
+欢迎提交 Bug 报告、文档修订、界面改进和性能优化。项目以 `main` 为主分支。较大的交互改动、协议变化或新增依赖，建议先在 [Issues](https://github.com/ClashLite/Clash-Lite/issues) 说明使用场景和代价。
 
 ## 1. 准备工作区
 
-按 [构建说明](docs/GUIDE.md#构建与复测) 安装 JDK 21、Android SDK 36，并准备 Concord 原生库。然后：
+在 GitHub 上 Fork 仓库，按 [构建说明](docs/GUIDE.md#构建与启动) 安装依赖，再运行以下命令。将 YOUR-ACCOUNT 换成自己的用户名。
 
-```powershell
-git clone https://github.com/YOUR-ACCOUNT/ClashLite-Android.git
-cd ClashLite-Android
-pwsh -File native/prepare.ps1
-pwsh -File native/build.ps1
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```sh
+git clone https://github.com/YOUR-ACCOUNT/Clash-Lite.git
+cd Clash-Lite
+git remote add upstream https://github.com/ClashLite/Clash-Lite.git
+git switch -c fix/short-description
+cargo dev
 ```
 
-先阅读 [架构说明](docs/ARCHITECTURE.md) 和 [界面设计](design.md)。使用合成配置。不要用开发中的安装包维持日常网络，也不要改宿主电脑的代理或路由。
+首次运行会准备固定版本的 Concord 和地理数据。界面和后台在同一个进程里，保存源码会重启开发实例。请先阅读[架构说明](docs/ARCHITECTURE.md)，并使用独立测试配置。避免依赖本次开发实例维持日常网络。
+
+开发前运行 `python3 scripts/doctor.py`，加 `--json` 可供工具读取。它检查 Git、固定工具链、仓库资源、本地 NSH 技能和当前目标目录下的默认 debug 监听锁。缺少关键依赖时报告 `BLOCKED` 并退出 2，提示项为 `WARN`，与 `OK` 一样退出 0。锁检查只反映采样时刻，其他目标目录或自定义构建配置中的实例需另行确认。它不启动客户端、不验证图形会话，也不授权系统测试。
+
+新工作树运行 `cargo fetch --locked` 后，用 `python3 scripts/install_nsh_skills.py` 将 Cargo.lock 固定的 NSH 两份技能安装到 .agents/skills。安装只读本地 Git 对象，可离线重复执行。已有内容不一致会停止，可用 `--dest` 指定其他技能目录。
 
 ## 2. 设计与代码规范
 
 ### 界面
 
-新增或修改界面前先阅读 [design.md](design.md)。共享组件的用法、交互约定和验证清单以该文档为准。
+新增或修改界面前先阅读 [界面设计与组件复用指南](design.md)。共享组件的用法、交互约定和验证清单以该文档为准。
 
-- 使用 Compose 和 Material 3。优先复用 `ui/Controls.kt` 与 `ui/Components.kt`，保持亮暗主题和交互反馈一致。
-- 依据可用宽度排版。窄屏使用底栏，宽屏使用侧栏。长文本可截断并提供查看方式，操作按钮和关键数值应完整可见。
-- 为加载、空数据、失败和重试提供明确反馈。状态同时使用文字或图标，避免只靠颜色传达含义。
+- 使用 NSH 和 `nsh/base` 的控件。界面在 [src/ui/mod.rs](src/ui/mod.rs)。优先复用现有组件和主题色，保持亮暗主题、边框和交互反馈一致。
+- 依据可用宽度排版。设置页窄窗单列、宽窗分栏，节点和测试卡片随宽度调整列数。长文本可截断并提供查看方式，操作按钮和关键数值应完整可见。
+- 输入框点击后显示光标，支持键盘焦点和取消操作。状态同时使用文字或图标，避免只靠颜色传达含义。为加载、空数据、失败和重试提供明确反馈。
 
 ### 界面文案与多语言
 
-- 界面文字写在 `app/src/main/res/values/` 和 `values-zh/`，代码通过 `stringResource` 或现有双语辅助读取。不要在界面代码中直接写死中文或英文。
-- 新增键时两种语言同步，占位符保持一致。系统语言没有对应翻译时回退到英文资源。
-- 中文文案与现有页面用词保持一致：首页、节点、订阅、规则、设置。按钮标签不加句号。
+- 界面文字写在 [locales/](locales/) 的语言文件里，代码通过 `crate::i18n::t()` 读取，例如 `t().settings.network.title`。不要在 Rust 代码中直接写中文。单元测试会扫描 `src`，测试代码、注释和行尾标有 `// l10n: data` 的匹配数据除外。
+- 键名用 snake_case，按页面或模块分组。占位符写作 `{name}`，生成的方法按出现顺序接收参数，例如 `t().files.usage(used, total)`。字面花括号写作 `{{` 和 `}}`。
+- `zh-CN.json` 是基准语言。构建时会检查每份语言文件的键和占位符是否与基准一致，缺键、多键或占位符不同都会导致编译失败。系统语言没有对应翻译时回退到英文。
+- 中文文案：启动、停止、重启写「服务」，「内核」只指 Concord 程序本身；写「代理组」，不写「策略组」；行内错误以句号结尾，提示气泡和按钮标签不加句号；括号用全角，例如「出站模式（规则）」。
+
+新增语言时：
+
+1. 复制 `locales/en.json` 为 `locales/<BCP 47 标签>.json`，例如 `ja.json` 或 `zh-TW.json`，翻译全部值，保留键名和占位符。
+2. 把 `language.name` 改为该语言的自称，例如「日本語」。设置页的语言列表会自动出现新选项。
+3. 运行提交前检查。构建失败时按提示补齐键或占位符，再在窄窗口和设置页确认长文本没有遮挡按钮。
+
+### Rust 与资源占用
+
+- 面板负责显示和发送操作，Rust 后台管理托盘、订阅、内核和网络状态。窗口和后台共用一个进程，关窗只隐藏界面，托盘和代理继续运行。禁止依赖打开的窗口执行定时任务。
+- 避免在 UI 线程执行阻塞 I/O。长列表按可见范围渲染，缓存和重试应有边界。暂停或隐藏页面后停止无用刷新。新增常驻任务或依赖时说明必要性及内存、包体影响。
+- 复用现有模块，平台差异用平台模块和 `cfg` 隔离。可恢复错误应返回并呈现给用户，避免对外部输入直接 `unwrap`。为 `unsafe` 写明安全前提及资源生命周期。依赖升级同步提交锁文件，并检查各目标平台。
 
 ### 代码与注释
 
-- 每次修改围绕一个可验证的行为。先查已有组件、校验和 VPN 封装。避免同时修改无关文件或批量格式化。
-- 注释说明设计原因、兼容条件、资源所有权或失败后必须保持的状态。直接从代码能读出的步骤无需复述。
-- 不把聊天过程、临时调试输出或个人路径写入源码。
+- 每次修改围绕一个可验证的行为。先查已有组件、错误类型和平台封装，使用现有命名与格式。避免同时修改无关文件、引入通用框架或批量格式化。
+- 注释说明设计原因、兼容条件、资源所有权或失败后必须保持的状态。直接从代码能读出的步骤无需复述。行为变化时同步更新相关注释和示例。
+- 对外接口用文档注释说明调用约束、副作用和错误。每处新增的 `unsafe` 在调用附近用 `// SAFETY:` 说明实际满足的前提，包括指针有效期、线程约束或释放方式。
+- 不把聊天过程、临时调试输出或个人路径写入源码。需要后续跟进的 TODO 写清触发条件，已有 Issue 时附编号。
 
 ### 单元测试与回归
 
-- 修复缺陷时优先用能复现问题的最小输入写回归测试。默认测试应离线、可重复，使用合成数据。
-- 完成原生库准备后，运行 `pwsh -File native/check/protocols.ps1`。它与 JVM 单测共用 `app/src/test/resources/` 中的合成 YAML 和分享链接，使用锁定的 Concord 配置库检查节点、组和规则。新增协议时同步补充样本和数量断言。此检查不发起连接。
-- 执行完整的 `:app:testDebugUnitTest` 后运行 `pwsh -File native/check/protocols.ps1 -Routing`。Rust 引擎使用 Kotlin 生成的规则、内置 Geo 文件和合成 TCP/UDP 元数据验证出口。修改应用预设时同步检查 `native/check/routing.rs` 的预期包名及数量。系统 UID 归属和实际 TUN 流量需另做授权设备检查。
-- 需要真机、VPN 或外网的检查单独标明前提和清理流程。不得通过删断言或跳过失败案例让检查通过。
-- GitHub 上的 [Android checks](.github/workflows/android.yml) 会在 Ubuntu 上编译 ARM64 原生库，并运行 JVM 单测和 Debug 组装。它不启动模拟器。模拟器合成隧道检查见手动触发的 [Android emulator check](.github/workflows/emulator.yml)。GitHub 托管跑批机不是真机测试环境。
-- 正式包由 [Android release](.github/workflows/release.yml) 工作流生成。签名材料只放在仓库的 GitHub Actions Secrets 中，使用 `CLASHLITE_KEYSTORE_BASE64`、`CLASHLITE_KEYSTORE_PASSWORD` 和 `CLASHLITE_KEY_ALIAS`，不得提交私钥文件。共创者可以正常运行测试和构建 Debug，正式包由有发布权限的维护者触发。
-- 独立测试包使用 `native/check/check.gradle`，测完后重新构建普通 APK。测试代码不进入常规包。
+- 修复缺陷时优先用能复现问题的最小输入写回归测试。在修复前确认失败原因，修复后验证输出或可观察状态。无法自动化时写出可重复的手工步骤。
+- 按行为命名测试。相同逻辑的不同输入用表驱动，失败时标出案例。独立行为分开测，避免把发布文案、源码行号或私有实现细节当作断言依据。
+- 解析与格式化覆盖正常、边界和兼容输入。涉及持久化、代理接管或升级时，还要验证失败回滚、重复执行及其他软件已修改状态的情况。
+- 默认测试应离线、可并行且可重复。使用合成数据、临时目录和随机回环端口。需要安装内核、外网或修改系统设置的测试单独标明前提、清理流程和运行命令，用 `#[ignore = "..."]` 隔离。不得通过删断言或跳过失败案例让检查通过。
 
 ### 资源与仓库范围
 
-- 图标、插画、Geo 数据和内置规则样本放在 `app/src/main/`。新增资源时核对引用和授权。
-- 本地构建产物、截图、设备日志和性能采样留在 `build/`、`preview/`、`work/`。不要提交 `.so`、APK、`local.properties`、签名材料和调试校验文件。
-- 临时计划和个人实验不要放进版本库。公开指南、锁文件和第三方许可需要保留。
+- [icons/](icons/) 保存桌面应用、托盘和安装程序使用的图标。界面控件与网站标识仍放在 `assets/`。新增资源时核对引用、授权和重复内容，移动路径时检查构建脚本、开发监听、工作流及文档。macOS 应用图标使用自带白色底板的 `icon-macos.png`（macOS 27 会给四角透明的图标垫灰底），`icon.png` 供 README 使用，更新图形时两张同步。
+- 性能实测结果放在 `docs/benchmarks/<日期>/`，保留原始样本、校验方法和复算步骤，避免随应用分发。临时计划和个人实验放到被忽略的 `.local/`。保留公开指南、依赖锁文件和第三方许可。
+- 修改打包资源时运行 `python -m unittest scripts/test_packaging.py`，确认新文件未被忽略，并核对各平台实际使用的文件。
 
 ### 网络安全与恢复
 
-- 将订阅视为不可信输入。限制大小、路径、重定向和外部引用。
-- 更新先校验候选内容，失败时保留可用旧版本。
-- 仅 `:vpn` 持有内核和 TUN。停止时回收文件描述符。默认不开启局域网监听。
+- 将订阅视为不可信输入。控制接口、密钥及 TUN 生命周期由应用管理。关闭局域网共享时，检查全部监听地址，包括额外入站和 DNS。
+- 更新先校验候选内容，保留可用旧版本；切换失败时回滚并报告真实状态。自动更新的下载、保存和应用失败都要限制重试频率。
+- 系统代理使用实际监听端口，仅在设置仍归本实例管理时恢复备份。网络变更需覆盖端口冲突、重启失败、正常退出以及异常退出后的恢复。
 
-使用 AI 协作时请一并阅读 [AGENTS.md](AGENTS.md)。
+使用 AI 协作时请一并阅读 [AGENTS.md](AGENTS.md)。维护者按相同标准评审人工与辅助生成的改动。
 
-## 待发布更新
+### 待发布更新
 
-直接提交、分支和 PR 共用根目录 [ChangeLog.md](ChangeLog.md)。每一项具体的新增功能、交互调整、缺陷修复和性能优化都要单独记录，注明限制。仅纯文档、测试、格式化或无运行行为变化的内部整理可豁免。
+直接提交、分支和 PR 共用根目录 [ChangeLog.md](ChangeLog.md)。每一项具体的新增功能、交互调整、缺陷修复、性能优化和打包修复都要在 `## Unreleased` 单独写一行，注明适用平台和实验性限制。仅纯 CI、测试、文档、格式化或无运行行为变化的纯内部重构可豁免，说明原因即可。
 
-安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要在公开 Issue 中附上真实订阅或未脱敏日志。
+```markdown
+- **系统代理·网络切换状态刷新**：修复 Windows 切换网络后代理状态未刷新的问题。仅适用于 Windows。
+```
+
+- **逐条记录，不做大段汇总**：一次提交或一个大改版包含多个具体变更点时，应拆成多条独立条目，不要用「XX优化」「XX改版」把多件事揉成一整段。单条标题不超过 24 字（适配客户端更新弹窗标题解析），整行不超过 512 字（避免客户端截断），说明保持简明单点。
+- **新增独立条目优先，仅修订同一条时沿用原题**：同一模块下新增另一项修复或子功能时，直接新增一行独立条目。只有修正或覆盖同一条具体变更本身时，才在待发布区内直接修改或删除原行；若该条已经预发布，则沿用原题写出最新结果。撤销仅在本周期预发布过的条目时写 `- **撤销·原标题**：说明`，预发布会展示撤销，正式版会排除该项。移除上个正式版已有的功能应单独写明移除行为。不要手动改写已归档版本。
+- `python3 scripts/changelog.py check` 验证格式、重复标题、标题长度与单行上限，并对疑似多条合并的长汇总条目发出提醒；Desktop checks（仅 `main`/`Dev` push 与手动触发，见[发起 Pull Request](#4-发起-pull-request)）还会结合提交差异检查是否遗漏更新日志。
+- `python3 scripts/changelog.py audit` 列出自上次归档版本以来的代码/资源提交并对照 `## Unreleased` 条目数，方便逐条核对是否遗漏。
+- `python3 scripts/changelog.py preview` 查看当前分支预发布增量。加 `--stable` 查看正式版汇总。合并时保留随功能合入的归档和待发布条目，解决版本文件冲突。只移植部分代码时将对应变化逐条写进待发布区。
+- 并行任务可把各自条目写到 `.changes/<任务名>.md`（格式同 Unreleased 一行一条），集成时运行 `python3 scripts/change_fragments.py aggregate` 聚合进 `ChangeLog.md`；该命令可重复运行，标题完全一致跳过、说明不同则冲突拒绝写入，`--consume` 成功后删除片段。发布只读 `ChangeLog.md`，发版前先聚合。审计会把未聚合片段计入 Unreleased 数量。
+- Alpha、Beta、RC 只归档当前分支待发布条目。正式版从 main 中上一个正式版之后的归档和待发布条目汇总，按版本顺序保留每个标题最后一次描述。允许没有新条目时转正，禁止空发布。早期 Alpha 快照保留原文。
+
+### 手动发布
+
+在 Actions → Desktop release → Run workflow 选择含有本工作流的分支。推送分支或标签不会发版。先用默认的 `preview` 核对版本、目标和说明。仅 `build` 可单独构建 Windows、Linux 或 macOS，也可构建全部。预演和仅构建均不会回写仓库。
+
+1. 从全仓库有效的 `v` 标签和当前 Cargo 版本中取最高版本。选择 `patch`、`minor`、`major` 提升对应数字并清零低位，配合 `alpha`、`beta`、`rc` 从 1 开始，或直接发 `stable`。正式版之后请选择明确的递增类型。
+2. 已有预发布时用 `continue` 延续版本。例如 `0.5.0-alpha.3 → 0.5.0-alpha.4 → 0.5.0-beta.1 → 0.5.0-rc.1 → 0.5.0`。同一版本不能退回更早的发布渠道（如从 RC 回到 Beta，或从 Beta 回到 Alpha）。RC 表示代码冻结的候选发布，仅接收阻断性回归修复并用于验证三端安装包、升级与系统接管流程。预发布允许其他分支，Stable 仅限 main。仅正式版设为 Latest。
+3. `draft` 和 `publish` 均需 `all`。六个目标全部通过后，按[发布矩阵](scripts/release_matrix.py)校验安装包和便携包、生成校验和及更新清单。工作流将 Cargo 版本和日志归档一并提交到来源分支，原子推送分支和标签，再上传草稿。仅 `publish` 公开发布。所有分支发版串行，构建期间分支前移会终止新发布。
+4. 草稿会占用版本号。打标签后上传失败或要公开草稿时，从原分支手动选择 `publish`、`all`，在 `resume` 填完整标签。仅允许续发最新且尚未公开的版本。重新构建原标签提交，忽略递增类型和渠道，不会再次递增。完成后再开始下一版。
+5. 管理员应在 GitHub 为 `desktop-release` 环境设置受信任的审核人，审核所选分支的工作流和脚本。分支与标签保护规则需允许发布身份写入。工作流不会强推或绕过保护。
+6. `publish` 成功后会自动检出 `ClashLite/ClashLite-web` 的 `main` 分支，合并 Windows、Linux、macOS 三端记录并自动清理已失效的发行版下载链接，推送 `update.json` 后轮询校验 `https://clashlite.github.io/ClashLite-web/update.json` 已生效。正式版同时把本版更新说明写入官网 `data/notes.json`，并补齐当前 `ChangeLog.md` 中缺失的正式版条目，作为 GitHub API 不可用时的离线日志；预发布不修改该文件。需在仓库或 `desktop-release` 环境中配置具备 `ClashLite/ClashLite-web` 仓库 `Contents: Read and write` 权限的 `WEB_SYNC_TOKEN`。如需手动同步，可执行 `python3 scripts/update_manifest.py --tag vX.Y.Z --dir artifacts --notes changes.md --merge ../ClashLite-web/update.json --output ../ClashLite-web/update.json --prune-dead` 和 `python3 scripts/site_notes.py --tag vX.Y.Z --notes changes.md --log ChangeLog.md --merge ../ClashLite-web/data/notes.json --output ../ClashLite-web/data/notes.json`，推送后再运行 `python3 scripts/update_manifest.py --verify-live https://clashlite.github.io/ClashLite-web/update.json --expected ../ClashLite-web/update.json --tag vX.Y.Z`。预发布要保留官网现有有效稳定通道，不能直接覆盖整份清单。
+
+公开发布后运行 `python3 scripts/release_status.py` 核对最新稳定版，或加 `--tag vX.Y.Z` 指定官网清单中仍保留的版本。脚本只读 GitHub 公开接口和官网清单，无需登录或安装 `gh`。它检查全部包及校验和文件是否已上传，并核对可更新包的地址、大小、SHA-256 元数据、架构和通道，不下载包体。退出码 0 表示匹配，1 表示检查失败，2 表示限流，按提示稍后再查。公开接口看不到草稿。
+
+### 并行任务
+
+运行 `python3 scripts/task_tree.py --branch task/example --root ../task-example -- --list` 从 HEAD 创建新分支和独立目录。进入输出的 worktree 修改文件，用输出的 target 和 data 路径分别设置 `CARGO_TARGET_DIR` 和 `CLASH_LITE_DATA_DIR`。临时目录使用同级 tmp。入口只调用离线检查，不启动客户端。任务标识用于区分检查进程，不保证桌面实例隔离。未指定 root 时用 `--keep` 保留临时工作树。分支不会自动删除。公共接口、锁文件、路线图和日志由集成人串行合并。只建/复核工作树不跑检查用 `--ensure-only`：已有 worktree 仅当登记分支、`<root>/worktree` 路径、target/data/tmp 布局与实例标识全匹配才复用，验证只读且保留未提交修改；分支已存在但无工作树时直接使用该分支，root 放在仓库内会被拒绝。
+
+共享文件开工前先声明所有权（状态存于 git 公共目录、不进仓库）：`python3 scripts/file_ownership.py claim --owner <任务> <路径或目录或glob>...`，集成或换人时 `release` 释放自己的声明，`check` 在改动前只查冲突，`list` 查看全部登记。目录前缀覆盖其下文件、glob 按路径匹配；与他人重叠默认拒绝写入，`claim --force` 才接管并从原所有者摘除冲突声明。声明只防并行重复改同一文件，不替代集成人合并与复核。每个任务收尾生成脱敏验收报告：`python3 scripts/task_report.py --base <基线> --check <名>:pass --out <报告>.json`（有 `check.py --json` 输出时用 `--from-check-json <文件>` 转换步骤结果）。报告含分支、完整提交、范围与逐项结果，状态分 `complete`（全部通过）/ `partial`（含跳过或无检查）/ `failed`（任一失败）；`--verify <报告>` 复核结构与状态自洽。报告不含原始日志与凭据。集成阶段统一汇集三端报告：`python3 scripts/verify_integration.py --reports-dir <目录> --commit <完整SHA>`（也可在任意环境直接传三份报告文件路径）。它要求 Linux/Windows/macOS 各一份且无重复、同一提交/分支/基线/范围、均为 `complete` 且覆盖完整门禁核心步骤（fmt、ui-layer、unsafe-safety、clippy、cargo-test、doc-commands、changelog/diff），任一缺失、重复、失败或不一致退出码 1。新工作流 `integration-acceptance.yml`（手动触发、填完整提交 SHA 与所属分支、不改 desktop.yml）即按此接线：三端以同一提交完整历史检出（detached HEAD，分支经环境变量传给报告生成），跑 `check.py --json` 并用 `task_report.py --from-check-json` 生成报告上传，collect 任务下载汇集后运行上述命令；门禁失败时报告仍上传，由严格校验判失败。手工收集报告时须用相同 `--base` 生成以保证范围一致。
+
+## 3. 提交前检查
+
+运行 `python3 scripts/check_docs.py` 检查开发文档引用的 Python 脚本、桌面启动目标和忽略测试名称。完整检查已包含此项。它仅列出测试，Windows 专属测试在 Windows 上核对。
+
+迭代时可用 `python3 scripts/check.py --changed --json`，加 `--base HEAD~1` 同时比较指定提交与 HEAD。先加 `--list` 可查看计划。无法定位测试、出现未知文件或定向匹配为零时回退完整检查。`TARGETED-OK` 仅表示定向测试通过。临时日志会遮盖常见凭据及主目录，分享前仍须核查。
+
+在装有 Pillow 的 Python 环境中运行 `python3 scripts/check.py`。完整检查包括下列 Rust 和差异检查、离线脚本单测、更新日志校验与预览、暂存区差异检查。仅 `RESULT: PASS` 表示全部通过。使用 `--skip-*` 跳过步骤时返回 `PARTIAL`，环境阻塞时返回 `BLOCKED`，步骤失败或测试数为零时返回 `FAIL`，三者退出码均非零。`--list` 只列计划，不执行检查。
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+git diff --check
+```
+
+- **界面**　每次改动核对受影响页面在 640、860、1100 逻辑宽度、1× 和 2× 下的亮暗截图。按[截图指南](docs/GUIDE.md#界面截图核对)生成合成样例，另查双栏、键盘焦点和长文本。附脱敏前后截图，注明离屏渲染倍率或真机系统缩放。
+- **后台与网络**　补充可重复的测试，优先使用临时目录、合成配置和随机回环端口。系统代理与 TUN 测试应在可恢复的隔离环境执行。说明失败路径以及如何验证退出恢复。
+- **性能**　记录硬件、系统、内核版本、配置规模、采样方法和原始数值。标明是否包含面板、托盘及内核，区分回环吞吐与公网速度。采样脚本见 `scripts/bench/`。
+- **隐私**　不要提交真实订阅地址、节点凭据、控制密钥、个人路径、用户目录或未经脱敏的日志。公开提交前检查 Git 作者邮箱，必要时使用 GitHub 提供的 noreply 地址。
+
+### 升级 Concord 内核
+
+1. 从 [Concord 上游发布页](https://github.com/concord-net/concord/releases) 核对版本、发行说明、校验值和许可证。更新 [scripts/concord.lock](scripts/concord.lock) 首行版本，再逐项核对 Windows、Linux、macOS 的 x86_64 和 aarch64 文件名及 SHA-256。资产名中的版本将 `+` 替换为 `.`。同步检查 [打包逻辑](scripts/package.py) 和 [构建校验](build.rs)。不要提交二进制或跳过校验。
+2. 将 `CLASHLITE_TEST_EXE` 设为本平台可信内核副本的绝对路径。先验证锁文件，再用临时订阅跑端口冲突、连接和 UDP/IPv6 回环测试。确认每条命令实际执行了对应测试。
+
+   ```sh
+   cargo test --locked --lib -- --ignored --exact service::tests::packaged_core_matches_pin
+   cargo test --locked --lib -- --ignored --exact --test-threads=1 core::tests::live
+   cargo test --locked --lib -- --ignored --exact --test-threads=1 core::tests::live_connections
+   cargo test --locked --lib -- --ignored --exact --test-threads=1 core::tests::live_udp_and_ipv6_loopback
+   ```
+
+3. 在可恢复的独立系统中记录代理、网卡、路由和 DNS。用合成配置分别开启系统代理、TUN、两者同时开启，逐项测试单杀内核、托盘退出和强制结束测试进程树。单杀内核时核对自动重启及接管模式。退出后核对原代理、路由和 DNS，确认测试网卡消失、端口释放。每轮恢复快照，不用承担开发连接的客户端测试。
+4. Linux 按 [桌面检查](.github/workflows/desktop.yml) 在私有命名空间运行 `scripts/test_linux_egress.py`，另用 `scripts/test_linux_recovery.py` 验证系统代理恢复。记录各平台实际结果、未测场景和回退版本。校验或恢复失败时保留复现步骤，恢复上一个已验证版本的完整锁文件并重新构建。
+
+## 4. 发起 Pull Request
+
+新增功能或修复问题时，先在[路线图](docs/ROADMAP.md)中查找对应项。实现并验证后勾选，部分完成则拆分记录。另按[待发布更新](#待发布更新)维护更新日志。
+
+提交标题使用 `类型: 简短说明` 或 `类型(范围): 简短说明`，使用英文冒号和一个空格。类型使用小写的 `feat`、`fix`、`perf`、`refactor`、`style`、`docs`、`test`、`ci`、`build`、`chore`、`release` 或 `revert`。
+
+将独立功能、清理和发布拆开评审。只暂存本次改动的文件，检查 `git diff --cached` 后提交。
+
+```sh
+git commit -m "fix(ui): 修复窄窗口下的文字截断"
+git push -u origin HEAD
+```
+
+在 GitHub 点击 **Compare & pull request**，目标选择 `ClashLite/Clash-Lite` 的 `main`。按模板填写问题、改动、验证结果和已知限制。根据评审意见向同一分支追加提交即可。涉及桌面构建的检查配置见 [Desktop checks](.github/workflows/desktop.yml)。
+
+PR 不自动触发检查工作流：`.github/workflows/` 下任何工作流均不得用 `pull_request`、`pull_request_target` 等 PR 事件触发（规则见根 [AGENTS.md](AGENTS.md#pr-自动检查)）。发起 PR 前请先在本地运行 `python3 scripts/check.py`；需要三端桌面构建时，由维护者在 Actions 中对目标分支手动触发 Desktop checks（`workflow_dispatch`），或将提交推送到 `main`/`Dev` 后由 push 触发。Agent 不得为 PR 自动调用检查工作流。
+
+## 许可
+
+提交贡献表示你有权提供这些内容，并同意按项目的 [PolyForm Noncommercial 1.0.0](LICENSE) 许可发布原创贡献。引入第三方代码、图标或数据时，请说明来源、授权范围及必要声明。无法确认授权时请先讨论。

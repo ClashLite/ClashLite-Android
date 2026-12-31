@@ -1,53 +1,53 @@
-# Gradle and Android build output
-.gradle/
-.kotlin/
-**/build/
-.cxx/
-.externalNativeBuild/
-captures/
-*.apk
-*.aab
-*.ap_
-*.dex
-*.so
-*.dm
-
-# Local SDK path, signing material and debug access
-local.properties
-*.jks
-*.keystore
-*.p12
-*.pem
-*.key
-*.env
-signing.properties
-keystore.properties
-debug-access.txt
-
-# IDE and editor files
-.idea/
-*.iml
-.vscode/
+.DS_Store
+*.log
+.env
+.env.*
+/target/
+/vendor/nsh-platform-windows/target/
+/vendor/nsh-platform-windows/Cargo.lock
+__pycache__/
+.claude/
 .cursor/
 .agents/
-.vs/
-*.swp
-*.swo
-*~
 
-# Local notes, screenshots, device logs and native prepare output
+# Local notes, IDE files and build output
 /.local/
-/work/
-/preview/
-*.log
-*.hprof
-*.idsig
+/PLAN.md
+/NEXT.md
+/docs/plan.md
+/.idea/
+/.vscode/
+/dist/
+/artifacts/
+/coverage/
 *.bak
 *.tmp
+*.swp
+*.swo
 *.orig
 *.rej
-
-# OS metadata
-.DS_Store
 Thumbs.db
 Desktop.ini
+/.vs/
+.pytest_cache/
+*.pyc
+!.env.example
+/assets/fonts/MiSansVF.ttf
+
+# Android generated artifacts
+*.p12
+*.jks
+*.keystore
+*.dpapi
+keystore.properties
+keystore-password.txt
+/.nsh/
+/.cache-android/
+/android/build/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/app/build/
+/android/libs/*.aar
+/android/libs/*.jar
+/assets/geo/
